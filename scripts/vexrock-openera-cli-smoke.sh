@@ -147,10 +147,18 @@ export WINEDEBUG=-all
   exit 68
 }
 
-output=$("$wine_command" ./openera.exe --help 2>&1) || {
+openera_status=0
+output=$("$wine_command" ./openera.exe --help 2>&1) || openera_status=$?
+if [ "$openera_status" -ne 0 ]; then
+  printf 'OPENERA_WINE_STATUS=%s\n' "$openera_status" >&2
   printf '%s\n' "$output" >&2
+  # WINEDEBUG=-all hides loader errors such as an unresolved DLL import; rerun once with them.
+  echo "Wine error and loader trace for openera.exe --help:" >&2
+  WINEDEBUG=err+all,+loaddll,+module "$wine_command" ./openera.exe --help > "$wine_prefix/openera-trace.log" 2>&1 || true
+  grep -Ei 'err:|loaddll|c0000135|not found|import' "$wine_prefix/openera-trace.log" | tail -n 120 >&2 || true
+  tail -n 40 "$wine_prefix/openera-trace.log" >&2 || true
   exit 69
-}
+fi
 printf '%s\n' "$output" | grep -Fq 'Usage:' || {
   echo "OpenEra CLI help banner is missing" >&2
   printf '%s\n' "$output" >&2

@@ -89,6 +89,9 @@ jobs:
       - name: Test OpenEra CLI Wine-prefix smoke wrapper
         run: bash tests/test-vexrock-openera-cli-smoke.sh
 
+      - name: Test Windows PE import lister
+        run: bash tests/test-vexrock-pe-imports.sh
+
       - name: Test VexRock image build wrapper
         run: bash tests/test-build-vexrock-image.sh
 
@@ -263,6 +266,8 @@ jobs:
             }
           done
           test -f openera-dist/openera.exe
+          find openera-dist -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
+            | xargs -0 python3 scripts/vexrock-pe-imports.py --forbid-debug-crt
           install -d "$guest_root/opt/vexrock-openera"
           cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
 

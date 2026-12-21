@@ -63,6 +63,8 @@ grep -Fq 'WINEARCH=win64' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "64-bit prefi
 grep -Fq -- '--init' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "Wine prefix initialization is missing"
 grep -Fq './openera.exe --help' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "OpenEra CLI help invocation is missing"
 grep -Fq "grep -Eo 'wine-9" "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "CLI smoke does not parse Wine version"
+grep -Fq 'OPENERA_WINE_STATUS=' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "a failed OpenEra launch does not report Wine's exit status"
+grep -Fq 'WINEDEBUG=err+all,+loaddll,+module' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "a failed OpenEra launch is not retraced with Wine loader errors"
 sh -n "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "guest CLI command is not valid POSIX shell"
 if grep -Fq '<<<' "$VEXROCK_OPENERA_SMOKE_COMMAND"; then fail "guest command uses Bash-only here-string syntax"; fi
 

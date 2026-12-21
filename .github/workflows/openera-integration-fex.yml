@@ -10,12 +10,14 @@ on:
       - "docs/PROGRESS.md"
       - "scripts/vexrock-windows-pe-smoke.sh"
       - "scripts/vexrock-openera-cli-smoke.sh"
+      - "scripts/vexrock-pe-imports.py"
       - "scripts/vexrock-install-guest-wine.sh"
       - "scripts/vexrock-setup-fex-rootfs.sh"
       - "scripts/vexrock-fex-guest-chroot.sh"
       - "scripts/vexrock-customize-image.sh"
       - "tests/test-vexrock-windows-pe-smoke.sh"
       - "tests/test-vexrock-openera-cli-smoke.sh"
+      - "tests/test-vexrock-pe-imports.sh"
       - "tests/test-vexrock-install-guest-wine.sh"
   workflow_dispatch:
 
@@ -50,7 +52,9 @@ jobs:
           . .github/scripts/Enter-VsDevShell.ps1
           $compiler = 'cl'
           & $compiler --version 2>&1 | Select-Object -First 1
-          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_COMPILER=$compiler" 2>&1
+          # Debug code with the release DLL runtime: a /MDd build imports ucrtbased.dll and
+          # vcruntime140d.dll, which are not redistributable and are not provided by Wine.
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_COMPILER=$compiler" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL 2>&1
           $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not ($output -match 'C\+\+ Core Check: enabled')) {
@@ -148,6 +152,8 @@ jobs:
             }
           done
           test -f openera-dist/openera.exe
+          find openera-dist -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
+            | xargs -0 python3 scripts/vexrock-pe-imports.py --forbid-debug-crt
           install -d "$guest_root/opt/vexrock-openera"
           cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
 
