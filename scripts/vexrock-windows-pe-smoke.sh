@@ -19,6 +19,9 @@ FEXBASH=${VEXROCK_FEXBASH:-FEXBash}
 command -v "$SETUP" >/dev/null 2>&1 || fail "the per-user FEX RootFS setup command is missing."
 command -v "$FEXBASH" >/dev/null 2>&1 || fail "FEXBash is missing."
 "$SETUP" --check || fail "the user's FEX archive/guest failed its integrity check."
+GUEST_ROOT=$("$SETUP" --path) || fail "could not determine the extracted FEX RootFS directory."
+[[ "$GUEST_ROOT" == /* && -d "$GUEST_ROOT" && ! -L "$GUEST_ROOT" ]] \
+  || fail "the extracted FEX RootFS path is not a real absolute directory: $GUEST_ROOT"
 
 GUEST_COMMAND=$(cat <<'GUEST'
 set -eu
@@ -26,6 +29,23 @@ guest_arch=$(uname -m)
 [ "$guest_arch" = x86_64 ] || {
   echo "unexpected guest architecture: $guest_arch" >&2
   exit 51
+}
+guest_root=${VEXROCK_FEX_ROOTFS_PATH:-}
+[ -n "$guest_root" ] && [ -d "$guest_root" ] || {
+  echo "the host-side path to the extracted FEX RootFS is unavailable inside FEXBash" >&2
+  exit 61
+}
+case "$guest_root" in
+  /*) ;;
+  *) echo "FEX RootFS host path must be absolute: $guest_root" >&2; exit 62 ;;
+esac
+guest_root=$(cd "$guest_root" && pwd -P) || {
+  echo "could not canonicalize the extracted FEX RootFS path" >&2
+  exit 63
+}
+[ -d "$guest_root/usr/lib" ] || {
+  echo "the extracted FEX RootFS does not expose its guest /usr/lib tree: $guest_root" >&2
+  exit 64
 }
 
 wine_binary=$(dpkg-query -L wine64 | awk '$0 == "/usr/lib/wine/wine64" {print; exit}')
@@ -119,7 +139,7 @@ wine_prefix=$(mktemp -d /tmp/vexrock-wine-pe.XXXXXX)
 # package files. The links are confined to this disposable prefix.
 mkdir -p "$wine_prefix/dosdevices" "$wine_prefix/drive_c"
 ln -sfn ../drive_c "$wine_prefix/dosdevices/c:"
-ln -sfn ../../.. "$wine_prefix/dosdevices/z:"
+ln -sfn "$guest_root" "$wine_prefix/dosdevices/z:"
 printf 'WINE_PACKAGE_X64_KERNEL32=%s\n' "$wine64_kernel32"
 printf 'WINE_PACKAGE_I386_KERNEL32=%s\n' "$wine32_kernel32"
 printf 'WINE_PREFIX=%s\n' "$wine_prefix"
@@ -130,8 +150,8 @@ printf 'WINE_PREFIX_Z_I386_FILE=%s\n' "$(readlink -m "$wine_prefix/dosdevices/z:
 ls -ld "$wine_prefix" "$wine_prefix/dosdevices" "$wine_prefix/dosdevices/z:" \
   /usr /usr/lib /usr/lib/x86_64-linux-gnu /usr/lib/i386-linux-gnu >&2
 stat -Lc 'WINE_PACKAGE_STAT=%a %u:%g %s %n' "$wine64_kernel32" "$wine32_kernel32" >&2
-[ "$(readlink -f "$wine_prefix/dosdevices/z:")" = / ] || {
-  echo "Wine prefix Z: drive does not resolve to the guest root" >&2
+[ "$(readlink -f "$wine_prefix/dosdevices/z:")" = "$guest_root" ] || {
+  echo "Wine prefix Z: drive does not resolve to the extracted FEX RootFS directory" >&2
   exit 80
 }
 [ -r "$wine_prefix/dosdevices/z:/usr/lib/x86_64-linux-gnu/wine/x86_64-windows/kernel32.dll" ] || {
@@ -221,7 +241,7 @@ GUEST
 )
 
 log "Executing Wine's built-in x86-64 Windows cmd.exe under FEX."
-output=$("$FEXBASH" -c "$GUEST_COMMAND" 2>&1) || fail "Wine could not execute its built-in Windows PE: $output"
+output=$(VEXROCK_FEX_ROOTFS_PATH="$GUEST_ROOT" "$FEXBASH" -c "$GUEST_COMMAND" 2>&1) || fail "Wine could not execute its built-in Windows PE: $output"
 printf '%s\n' "$output"
 grep -Fqx 'FEX_GUEST_ARCH=x86_64' <<< "$output" || fail "FEX guest did not report x86_64."
 grep -Eq '^WINE_GUEST_VERSION=wine-9\.' <<< "$output" || fail "Wine 9.x version marker is missing."

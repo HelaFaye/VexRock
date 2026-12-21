@@ -8,14 +8,19 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
 mkdir -p "$TMP/bin"
+mkdir -p "$TMP/fex-rootfs/usr/lib"
+export VEXROCK_PE_SMOKE_ROOTFS="$TMP/fex-rootfs"
 cat > "$TMP/bin/setup" <<'SETUP'
 #!/usr/bin/env bash
-[[ "${1:-}" == --check ]] || exit 64
-printf '%s\n' "$1" >> "$VEXROCK_PE_SMOKE_LOG"
+case "${1:-}" in
+  --check) printf '%s\n' "$1" >> "$VEXROCK_PE_SMOKE_LOG" ;;
+  --path) printf '%s\n' "$VEXROCK_PE_SMOKE_ROOTFS" ;;
+  *) exit 64 ;;
+esac
 SETUP
 cat > "$TMP/bin/FEXBash" <<'FEX'
 #!/usr/bin/env bash
-printf 'FEXBash' >> "$VEXROCK_PE_SMOKE_LOG"
+printf 'FEXBash ROOTFS=%s' "${VEXROCK_FEX_ROOTFS_PATH:-}" >> "$VEXROCK_PE_SMOKE_LOG"
 printf ' <%s>' "$@" >> "$VEXROCK_PE_SMOKE_LOG"
 printf '\n' >> "$VEXROCK_PE_SMOKE_LOG"
 printf '%s' "${2:-}" > "$VEXROCK_PE_SMOKE_COMMAND"
@@ -56,9 +61,9 @@ if grep -Fq '<<<' "$VEXROCK_PE_SMOKE_COMMAND"; then fail "guest command uses Bas
 grep -Fq 'WINEARCH=win64' "$VEXROCK_PE_SMOKE_COMMAND" || fail "64-bit Wine prefix is not forced"
 grep -Fq 'WINEDEBUG=+file,+loaddll,+module,+seh' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine file and loader diagnostics are not enabled"
 grep -Fq 'print_builtin_lookup_trace' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine builtin lookup failures are not traced"
-grep -Fq 'ln -sfn ../../.. "$wine_prefix/dosdevices/z:"' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: relative guest-root link is not initialized before PE startup"
+grep -Fq 'ln -sfn "$guest_root" "$wine_prefix/dosdevices/z:"' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: must target the extracted FEX RootFS directory, not the host root"\ngrep -Fq 'guest_root=$(cd "$guest_root" && pwd -P)' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: target must be canonicalized to the extracted FEX RootFS"
 grep -Fq 'ln -sfn ../drive_c "$wine_prefix/dosdevices/c:"' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine C: prefix drive is not initialized before PE startup"
-grep -Fq 'WINE_PREFIX_Z_DRIVE=' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: root mapping is not reported"
+grep -Fq 'WINE_PREFIX_Z_DRIVE=' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: mapping is not reported"\ngrep -Fq 'FEX_ROOTFS_HOST_PATH=' "$VEXROCK_PE_SMOKE_COMMAND" || fail "FEX RootFS host path is not reported"\ngrep -Fq 'VEXROCK_FEX_ROOTFS_PATH="$GUEST_ROOT"' "$SCRIPT" || fail "actual extracted RootFS path is not passed into FEXBash"
 grep -Fq 'WINE_PACKAGE_X64_KERNEL32=' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine x86_64 kernel32 path is not reported"
 grep -Fq 'WINE_PREFIX_Z_X64_FILE=' "$VEXROCK_PE_SMOKE_COMMAND" || fail "Wine Z: resolved x86_64 PE path is not reported"
 
