@@ -263,8 +263,8 @@ jobs:
             }
           done
           test -f openera-dist/openera.exe
-          install -d "$guest_root/tmp/vexrock-openera"
-          cp -a openera-dist/. "$guest_root/tmp/vexrock-openera/"
+          install -d "$guest_root/opt/vexrock-openera"
+          cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
 
       - name: Launch OpenEra CLI under initialized Wine + FEX
         run: bash scripts/vexrock-openera-cli-smoke.sh

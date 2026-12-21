@@ -264,3 +264,7 @@ Ordered next steps:
 2. Diagnose FEX guest-root mapping by comparing direct guest paths, the physical RootFS path and the prefix Z: symlink's resolved host path. Add a minimal deterministic FEX path-resolution regression before changing Wine lookup policy. Preserve the direct package-file checks and require the real `cmd.exe /c ver` Windows banner before proceeding to OpenEra CLI help.
 3. After the MI50 PR #23 exact-head standard CI passes, open a focused VexRock shared-core pin update from `d3c9f9a9...` to the reviewed immutable MI50 candidate. Re-run platform-core, kernel and image-customizer gates.
 4. Keep full Armbian image build, physical boot, PCIe/BAR, AMDGPU/KFD, Vulkan, HIP, Proton/VKD3D-Proton and application-specific validation distinct. No hardware/game compatibility claim is earned by the current software CI.
+
+## 2026-12-21 — OpenEra CLI staging
+
+The remaining PR #20 failure was OpenEra staged under guest `/tmp`, which FEXBash maps to the host. Staging now uses the guest RootFS `/opt/vexrock-openera` with a pre-Wine visibility probe (see PROGRESS). Next: confirm on the exact-head native ARM64 FEX/Wine run, then integrate PR #20 into PR #19 and rerun aggregate CI.

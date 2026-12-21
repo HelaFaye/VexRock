@@ -12,6 +12,13 @@ mkdir -p "$TMP/bin"
 cat > "$TMP/bin/FEXBash" <<'FEX'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$VEXROCK_OPENERA_SMOKE_LOG"
+case "${2:-}" in
+  *OPENERA_GUEST_VISIBLE*)
+    printf '%s' "${2:-}" > "$VEXROCK_OPENERA_SMOKE_PROBE"
+    printf '%s\n' "${VEXROCK_OPENERA_SMOKE_VISIBLE-OPENERA_GUEST_VISIBLE=/opt/vexrock-openera/openera.exe}"
+    exit 0
+    ;;
+esac
 printf '%s' "${2:-}" > "$VEXROCK_OPENERA_SMOKE_COMMAND"
 printf '%s\n' "${VEXROCK_OPENERA_SMOKE_OUTPUT:-FEX_GUEST_ARCH=x86_64
 WINE_GUEST_VERSION=wine-9.0
@@ -22,6 +29,7 @@ chmod 0755 "$TMP/bin/FEXBash"
 
 export VEXROCK_OPENERA_SMOKE_LOG="$TMP/smoke.log"
 export VEXROCK_OPENERA_SMOKE_COMMAND="$TMP/guest-command.sh"
+export VEXROCK_OPENERA_SMOKE_PROBE="$TMP/guest-probe.sh"
 export VEXROCK_FEXBASH="$TMP/bin/FEXBash"
 export PATH="$TMP/bin:$PATH"
 
@@ -48,6 +56,22 @@ grep -Fq "grep -Eo 'wine-9" "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "CLI smoke 
 sh -n "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "guest CLI command is not valid POSIX shell"
 if grep -Fq '<<<' "$VEXROCK_OPENERA_SMOKE_COMMAND"; then fail "guest command uses Bash-only here-string syntax"; fi
 
+grep -Fq 'test -f /opt/vexrock-openera/openera.exe' "$VEXROCK_OPENERA_SMOKE_PROBE" || fail "executable visibility is not probed inside FEX"
+head -n 1 "$VEXROCK_OPENERA_SMOKE_LOG" | grep -Fq 'OPENERA_GUEST_VISIBLE' || fail "visibility probe does not run before Wine is launched"
+grep -Fq 'cd /opt/vexrock-openera' "$VEXROCK_OPENERA_SMOKE_COMMAND" || fail "OpenEra is not launched from the guest /opt staging directory"
+if grep -Fq 'cd /tmp/vexrock-openera' "$VEXROCK_OPENERA_SMOKE_COMMAND"; then fail "OpenEra is launched from guest /tmp, which FEXBash maps to the host"; fi
+for workflow in "$ROOT/.github/workflows/openera-integration-fex.yml" "$ROOT/.github/workflows/ci.yml"; do
+  grep -Fq 'cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"' "$workflow" || fail "$(basename "$workflow") does not stage OpenEra under the guest RootFS /opt"
+  if grep -Fq '$guest_root/tmp/vexrock-openera' "$workflow"; then fail "$(basename "$workflow") still stages OpenEra under guest /tmp"; fi
+done
+
+: > "$VEXROCK_OPENERA_SMOKE_LOG"
+if VEXROCK_OPENERA_SMOKE_VISIBLE='' bash "$SCRIPT" >/dev/null 2>"$TMP/invisible.err"; then
+  fail "an executable invisible inside the FEX guest was accepted"
+fi
+grep -Fq 'is not visible inside the FEX guest' "$TMP/invisible.err" || fail "invisible executable error is not specific"
+[ "$(wc -l < "$VEXROCK_OPENERA_SMOKE_LOG")" -eq 1 ] || fail "Wine was launched although openera.exe was not visible in the guest"
+
 if VEXROCK_OPENERA_SMOKE_OUTPUT='FEX_GUEST_ARCH=aarch64
 WINE_GUEST_VERSION=wine-9.0
 OPENERA_CLI_HELP=passed' bash "$SCRIPT" >/dev/null 2>&1; then
@@ -68,4 +92,5 @@ if VEXROCK_OPENERA_SMOKE_EXIT=1 bash "$SCRIPT" >/dev/null 2>&1; then
 fi
 
 printf 'PASS: OpenEra CLI smoke requires initialized 64-bit Wine and the expected help output.\n'
+printf 'PASS: openera.exe must be visible at /opt/vexrock-openera inside FEX before Wine starts; guest /tmp staging is rejected.\n'
 printf 'PASS: wrong architecture, Wine major, missing CLI output, and FEX launch errors fail closed.\n'

@@ -855,3 +855,13 @@ Exact-head checks:
 VexRock PR #20's FEX/Wine validation branch was also forward-synchronized with the new PR #19 base. Its new head is `e19e1a23addbb816910de64938065973365b88b5`, comparing 42 ahead and zero behind base `247763bca14b9fca64377f96d7e88a60d102a67c`. This synchronization changed repository guidance only; it did not change the smoke implementation. The preceding source-equivalent focused run [#50528066415](https://github.com/HelaFaye/VexRock/actions/runs/50528066415) passed Windows build/CTest, FEX provisioning and Wine package/version checks, then failed its Z: path preflight before Wine prefix initialization. Both `kernel32.dll` package files were readable directly but not through `dosdevices/z:`; the Windows `cmd.exe` PE and OpenEra CLI were skipped.
 
 No full VexRock image or physical Orange Pi/MI50 qualification is claimed. The read-only DDR audit does not validate DRAM integrity or RowHammer mitigation.
+
+## 2026-12-21 — stage OpenEra under the guest RootFS /opt
+
+Focused FEX/Wine run [#50770963599](https://github.com/HelaFaye/VexRock/actions/runs/50770963599) at PR #20 head `a78517e1eacdb093350a0a18fe42ab7508b4c1c3` passed every step through Wine's built-in Windows `cmd.exe` PE, then failed in the OpenEra CLI step with `cd: can't cd to /tmp/vexrock-openera`. The workflows had copied the build to `$guest_root/tmp/vexrock-openera/`, but inside FEXBash `/tmp` is the host's `/tmp`: the same run's PE smoke created and used its Wine prefix at the host path `/tmp/vexrock-wine-pe.*`.
+
+- Both workflows (`openera-integration-fex.yml` and the `ci.yml` OpenEra job) now stage under `$guest_root/opt/vexrock-openera/`.
+- `scripts/vexrock-openera-cli-smoke.sh` first runs a FEXBash probe that requires `/opt/vexrock-openera/openera.exe` to be visible in the guest and fails with a specific message before Wine starts; the launch then runs from `/opt/vexrock-openera`. The Wine prefix stays under host `/tmp`, as in the passing PE smoke.
+- `tests/test-vexrock-openera-cli-smoke.sh` checks that the probe runs first, that an invisible executable fails before any Wine launch, that the launch never uses guest `/tmp`, and that both workflows stage under `/opt`. Against the previous script and workflows it fails at the new probe check.
+
+That `/opt` under the extracted RootFS resolves inside FEXBash is the expectation from FEX's RootFS overlay, not yet observed: the next exact-head native ARM64 run is the evidence. A passing CLI help start proves only that the OpenEra CLI starts under FEX + Wine; it does not qualify GameCore, D3D12, title loading or GTA VI.

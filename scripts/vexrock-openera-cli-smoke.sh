@@ -21,7 +21,7 @@ guest_arch=$(uname -m)
   exit 61
 }
 
-cd /tmp/vexrock-openera
+cd /opt/vexrock-openera
 [ -f ./openera.exe ] || {
   echo "OpenEra CLI executable is missing from the staged guest directory" >&2
   exit 62
@@ -144,6 +144,14 @@ printf 'WINE_BUILTIN_DLL_DIRS=%s\n' "$WINEDLLDIR0:$WINEDLLDIR1"
 printf 'OPENERA_CLI_HELP=passed\n'
 GUEST
 )
+
+# FEXBash is not a chroot: guest /tmp is the host's /tmp, so the executable is staged in the
+# extracted RootFS under /opt and must be visible there before Wine is started.
+OPENERA_GUEST_DIR=/opt/vexrock-openera
+visibility=$("$FEXBASH" -c "test -f $OPENERA_GUEST_DIR/openera.exe && echo OPENERA_GUEST_VISIBLE=$OPENERA_GUEST_DIR/openera.exe" 2>&1) || true
+grep -Fqx "OPENERA_GUEST_VISIBLE=$OPENERA_GUEST_DIR/openera.exe" <<< "$visibility" \
+  || fail "openera.exe is not visible inside the FEX guest at $OPENERA_GUEST_DIR (stage it under the extracted RootFS's /opt, not /tmp): $visibility"
+log "openera.exe is visible inside the FEX guest at $OPENERA_GUEST_DIR."
 
 log "Launching only openera.exe --help through wine-stable inside FEX."
 output=$("$FEXBASH" -c "$GUEST_COMMAND" 2>&1) || fail "OpenEra CLI did not start under FEX + Wine: $output"
