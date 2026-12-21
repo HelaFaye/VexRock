@@ -267,4 +267,4 @@ Ordered next steps:
 
 ## 2026-12-21 — OpenEra CLI staging
 
-The remaining PR #20 failure was OpenEra staged under guest `/tmp`, which FEXBash maps to the host. Staging now uses the guest RootFS `/opt/vexrock-openera` with a pre-Wine visibility probe (see PROGRESS). Next: confirm on the exact-head native ARM64 FEX/Wine run, then integrate PR #20 into PR #19 and rerun aggregate CI.
+The remaining PR #20 failure was OpenEra staged under guest `/tmp`, which FEXBash maps to the host. Staging now uses the extracted RootFS `/opt/vexrock-openera`, entered by its host path (FEX resolves the guest `/opt` path for lookups but not `chdir`), with a pre-Wine probe of the same operations and the PE smoke's `Z:` mapping (see PROGRESS). Next: confirm on the exact-head native ARM64 FEX/Wine run, then integrate PR #20 into PR #19 and rerun aggregate CI.

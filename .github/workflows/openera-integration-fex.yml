@@ -152,4 +152,6 @@ jobs:
           cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
 
       - name: Launch only OpenEra CLI help under Wine + FEX
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
         run: bash scripts/vexrock-openera-cli-smoke.sh
