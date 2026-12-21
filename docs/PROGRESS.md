@@ -1,5 +1,163 @@
 # Progress
 
+## 2026-12-19 — latest exact branch and workflow status
+
+- Current VexRock focused-validation branch head: `392b87585639166e35f9e97debd7a7872afb72f4`. The source/script candidate was last changed at `4a5bed3536588aac6be7721a8ef27af6d301e6f0`; commits after that are documentation-only.
+- General CI [#50527715278](https://github.com/HelaFaye/VexRock/actions/runs/50527715278) is running on this branch head. At last poll, workflow lint, Armbian board metadata, and x86-64 shell/script tests passed; ARM64 shell/script tests were still in progress. OpenEra individual candidate builds were skipped by the docs-only path filter.
+- Focused native FEX/Wine workflow [#50527715395](https://github.com/HelaFaye/VexRock/actions/runs/50527715395) is also running on this branch head. The Windows x64 OpenEra build with MSVC + C++ Core Check is the active prerequisite; the ARM64 FEX job has not yet started.
+- The focused workflow still checks out OpenEra `e8bfac353779d4bb6e95e1916d9599f379332912`, not PR #23's current branch head `1ea0d2a52764d6ce1aa8752337ce4832f2ee4119`. After this run completes, update the pin and rerun before claiming the latest profile/save code was tested under Wine/FEX.
+- OpenEra PR #23 source head `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb` passed all four jobs in [#50524036681](https://github.com/HelaFaye/OpenEra/actions/runs/50524036681). The docs-only update moved the branch to `1ea0d2a...`; [#50527284910](https://github.com/HelaFaye/OpenEra/actions/runs/50527284910) remains in progress at last poll.
+- OpenEra PR #24 remains at `494154f9809d3295be6876827f7f76b7bcb97ffc`, based on the older PR #23 head `62ac30b...`. It is 46 commits ahead / 2 behind the current PR #23 head and is currently non-mergeable. Sync it after PR #23's current CI, finish formatting, and rerun exact-head checks.
+- Full handoff and external project comparison: [`docs/HANDOFF-2026-12-19.md`](HANDOFF-2026-12-19.md) and [`docs/ARM64-COMPATIBILITY-LANDSCAPE.md`](ARM64-COMPATIBILITY-LANDSCAPE.md).
+
+The older records below are retained as history. Their earlier branch-head and in-progress labels are superseded by this status.
+
+---
+
+
+## 2026-12-19 — Wine 9 PE builtin directory search follow-up
+
+- Native ARM64 FEX run [#50519439982](https://github.com/HelaFaye/VexRock/actions/runs/50519439982), with OpenEra `e8bfac353779d4bb6e95e1916d9599f379332912`, passed the Windows x64 build/CTest, provisioned the pinned Ubuntu 24.04 x86-64 guest, installed Wine 9.0 amd64 and i386 packages, and passed the Wine version smoke. The generic Windows PE smoke then failed during prefix initialization because Wine could not locate builtin `kernel32.dll`; OpenEra CLI was correctly not attempted.
+- Verified Wine 9.0 source: `WINEDLLPATH` feeds the Unix loader's shared-library lookup, whereas the PE builtin fallback loop reads `WINEDLLDIR0`, `WINEDLLDIR1`, ... and appends the PE architecture subdirectory itself (`x86_64-windows` or `i386-windows`). The previous candidate set only `WINEDLLPATH`; it did not populate the PE loader roots.
+- Updated the PE smoke, OpenEra CLI smoke and embedded image-customizer PE helper to export `WINEDLLDIR0` from `libwine:amd64` and `WINEDLLDIR1` from `libwine:i386`, while retaining `WINEDLLPATH` for Unix libraries. Fixtures now require both interfaces and the reported PE-root pair.
+- This is a source-backed correction awaiting a fresh native ARM64 run; Windows PE execution and OpenEra CLI startup are still unpassed. No D3D12/VKD3D-Proton, MI50, physical board or GTA VI qualification is claimed.
+
+## 2026-12-19 — OpenEra exact-head pin corrected after syntax regression
+
+- OpenEra integration head `7bd6b543f59daa315edca238f5f23e4b3733c11d` attempted to add the explicit `noexcept` guarantee to the private save-update constructor but duplicated the specifier on its definition. Clang-CL run [#50518862041](https://github.com/HelaFaye/OpenEra/actions/runs/50518862041) stopped at the syntax error; its MSVC and clang-tidy jobs were left running.
+- OpenEra corrected the definition without changing behavior and advanced to immutable head `e8bfac353779d4bb6e95e1916d9599f379332912`. This is now the VexRock focused workflow's downstream pin.
+- The previous VexRock workflow attempt at `94d9e20af5ddf04fd8ec5bc4037f1588d0a4b5d5` remains preserved as exact-head evidence; the new revision gets a separate run because the FEX workflow concurrency group includes the PR head SHA.
+- No FEX/Wine, PE, CLI, Vulkan, D3D12, GameCore, MI50 or physical Orange Pi success is claimed.
+
+## 2026-12-19 — Read-only Vulkan capability evidence collector
+
+- Added `scripts/vexrock-vulkan-capability-audit.sh` to preserve multi-GPU `vulkaninfo` summary/full output, per-GPU Vulkan Profiles JSON where supported, PCI/sysfs identity, active ICD manifest contents, and Mesa/Vulkan package versions.
+- Added synthetic two-adapter fixture coverage for per-GPU JSON capture, raw report preservation, missing-tool handling, and refusal to overwrite prior audit output.
+- Documented the upstream VKD3D-Proton driver feature requirements and the distinction between enumeration/feature inventory, actual Vulkan workload execution, D3D12 device creation, and title compatibility.
+- The change is isolated in the VexRock validation branch; CI covers script control flow only. No Orange Pi/MI50 device report has yet been collected and no VKD3D-Proton readiness is claimed.
+
+## 2026-12-19 — OpenEra exact-head save/LDS test follow-up
+
+- The combined OpenEra [PR #22](https://github.com/HelaFaye/OpenEra/pull/22) now points to corrected source SHA `94d9e20af5ddf04fd8ec5bc4037f1588d0a4b5d5`. This includes the explicit `noexcept` declaration fix, the save-update move-ownership test corrected to retain the original container identity, and the parenthesized LDS reverse-subtract output assertion.
+- The preceding OpenEra head `360b8a41bd63a3e633e8ffb0782e08a92c7febde` had passed clang-format/clang-tidy and compatibility docs; Windows CTest then failed two assertions (one move-assignment expectation and one HLSL string spelling), while MSVC C++ Core Check reported C26440 for the private Update constructor. The corrected constructor signature and test assertions are now in the current head. The new exact-head aggregate run is queued.
+- VexRock's focused downstream workflow is repinned to the same immutable OpenEra SHA. It will rebuild/test on Windows, then only on success run the native ARM64 FEX/Wine/Windows-PE/OpenEra CLI chain.
+- No FEX/Wine success, Vulkan device result, D3D12/VKD3D-Proton compatibility, GameCore title, MI50 or physical Orange Pi qualification is claimed.
+
+## 2026-12-19 — OpenEra exact-head LDS regression follow-up
+
+- The previous dedicated validation [#50514525764](https://github.com/HelaFaye/VexRock/actions/runs/50514525764) built OpenEra `f15543036b4a47299fbb46667b97d756a177e121`. Windows MSVC/Core Check completed the build and CTest but the suite reported 360/362 passed. The two failures were translator string assertions: subword output used decimal masks where the tests expected hexadecimal tokens, and the legacy counter test expected base LDS encodings to write VDST despite the GFX10 operand grammar.
+- OpenEra corrected both issues and advanced the integration candidate to `e6a710de7ecc7250780393c422b1a2a6f1ed10c8`. VexRock's focused downstream workflow is now pinned to that immutable SHA. The next Windows build/CTest and dependent FEX/Wine/PE/CLI smoke run are pending.
+- Earlier exact-head validation attempts remain preserved as diagnostic evidence. Workflow concurrency is keyed by the pull-request head SHA and `cancel-in-progress: false`.
+- No physical Orange Pi/MI50, D3D12/VKD3D-Proton, GameCore title, or GTA VI qualification is claimed.
+
+## 2026-12-19 — OpenEra combined candidate refreshed after compiler and LDS corrections
+
+- OpenEra's combined PR #22 advanced from `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802` through the public-ISA/LLVM LDS VDST correction at `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5`, then fixed the Clang-CL warning-as-error for `Manifest::Blobs` with explicit `.Blobs = {}` initialization.
+- Current immutable integration candidate: `f15543036b4a47299fbb46667b97d756a177e121`. The focused downstream workflow now pins this exact revision.
+- The Windows x64 combined build and full CTest, then native ARM64 FEX/Wine/Windows-PE/OpenEra CLI gates, remain pending. Earlier VexRock and OpenEra candidate runs stay recorded against their own source heads.
+- The focused FEX/Wine workflow now keys concurrency by pull-request head SHA and disables in-progress cancellation. This lets exact-head runs coexist instead of replacing queued validation runs for earlier SHAs.
+- No D3D12, VKD3D-Proton, GameCore title, MI50, physical Orange Pi, or GTA VI qualification is claimed.
+
+## 2026-12-19 — Combined OpenEra candidate and independent FEX/Wine gate
+
+- OpenEra's combined candidate PR #22 is now at immutable head `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802`. Its preceding aggregate run [#50513027500](https://github.com/HelaFaye/OpenEra/actions/runs/50513027500) enabled MSVC C++ Core Check successfully, then failed the build on MSVC C4702 in the provider-directory guard. The guard's loop returned on the first entry, making its iterator increment unreachable. The integration candidate now uses a single-entry probe and includes a regression test that an unmarked non-empty provider directory is rejected rather than adopted.
+- OpenEra's new exact-head pull-request run [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) was queued at the last status check. The earlier MSVC failure is not a pass; compatibility docs, Clang-CL, lint and MSVC must all complete against the updated head.
+- VexRock PR #18 merged the Wine package-root fix and expanded LDS candidate matrix into `integration/all-open-prs-20261219`. Its run [#50510263000](https://github.com/HelaFaye/VexRock/actions/runs/50510263000) passed x64 and ARM64 shell suites, workflow lint, and Armbian board metadata. The initial combined-fork build pinned to the older OpenEra PR #1 head failed two LDS CTest cases; consequently the dependent FEX/Wine CLI job was skipped. Independent feature-candidate builds remain in progress/queued; do not treat this as an aggregate pass.
+- Added a separate `.github/workflows/openera-integration-fex.yml` experiment, pinned to the exact OpenEra combined head above. It builds with MSVC + C++ Core Check + CTest, uploads only the runtime output, then runs on a native ARM64 hosted runner through FEX guest setup, pinned Wine startup, built-in Windows PE execution, and OpenEra CLI `--help`. This does not invoke a title or proprietary content.
+- Wine 9's loader uses each `WINEDLLPATH` item as a package/search root and appends architecture-specific PE/Unix directories. The current scripts validate both amd64/i386 package contents and export those package roots. Real PE/CLI results remain pending.
+- No D3D12/VKD3D-Proton, GameCore title, MI50, physical Orange Pi, or GTA VI qualification is claimed.
+# Progress
+
+## 2026-12-19 — current exact-head handoff and compatibility research
+
+### FEX/Wine validation — PR #20
+- Current validation branch `validation/openera-integration-fex-20261219`, head `4a5bed3536588aac6be7721a8ef27af6d301e6f0`, based on integration PR #19 at `d50b746f0f72e22b01e22a076a564651a3152701`.
+- General CI [#50526905998](https://github.com/HelaFaye/VexRock/actions/runs/50526905998) passed exact-head workflow lint, Armbian board metadata, and shell lint/script suites on Ubuntu x86-64 and native ARM64.
+- Focused [FEX/Wine workflow #50526906029](https://github.com/HelaFaye/VexRock/actions/runs/50526906029) is still in progress at this status check. Its Windows x64 job is building/testing the workflow's pinned OpenEra candidate `e8bfac353779d4bb6e95e1916d9599f379332912`; the dependent native ARM64 FEX job has not yet started.
+- The current focused pin is older than OpenEra PR #23's green integration head `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`. Once the current workflow completes, update the immutable downstream pin and rerun on the newer OpenEra head; do not report PR #23 under Wine until that exact head is tested.
+- The PE helper now uses separate Wine 9 search interfaces: `WINEDLLPATH` for Unix-side builtin libraries and `WINEDLLDIR0/1` for PE builtins. It also creates a relative `dosdevices/z:` target of `../../..` as an experiment. The earlier run [#50524623273](https://github.com/HelaFaye/VexRock/actions/runs/50524623273) passed guest provisioning and Wine 9.0 version smoke, but the script's Z-drive package-path preflight failed with ENOENT before Wine prefix initialization. It therefore did not execute a Windows PE. The relative-Z follow-up has passed static/script fixture CI only; it remains unproven until the live ARM64 run produces the Microsoft Windows banner.
+
+### Platform integration — PR #19
+- Current aggregate branch `integration/all-open-prs-20261219`, head `d50b746f0f72e22b01e22a076a564651a3152701`, based on VexRock `main` `4ee7545db6b72574098cd827b14cade1de92ae5b`.
+- General CI [#50521540281](https://github.com/HelaFaye/VexRock/actions/runs/50521540281) failed only at the dependent native ARM64 FEX/Wine Windows-PE stage after the Windows OpenEra aggregate build, board metadata, workflow lint, and both script matrices passed. The OpenEra CLI stage was skipped because PE had not passed.
+- The pinned AMDGPU/KFD cross-build [#50521540261](https://github.com/HelaFaye/VexRock/actions/runs/50521540261) completed successfully on this exact head. The pinned Armbian profile and read-only RK3588 DDR extraction checks passed in the same aggregate CI.
+- These results validate the source cross-build, board metadata/profile, and read-only userspace audit. They do not validate a flashed image, RK3588 DDR timing/electrical behavior, PCIe enumeration, MI50 driver binding, KFD, Vulkan workloads, or hardware operation.
+
+### OpenEra dependency heads
+- OpenEra PR #22 baseline: `e8bfac353779d4bb6e95e1916d9599f379332912`, aggregate run [#50519210500](https://github.com/HelaFaye/OpenEra/actions/runs/50519210500) passed all four jobs.
+- OpenEra PR #23 local profile/save integration: `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`, exact-head run [#50524036681](https://github.com/HelaFaye/OpenEra/actions/runs/50524036681) passed MSVC/Core Check, Clang-CL, CTest, compatibility docs, clang-format, and clang-tidy.
+- OpenEra PR #24 DirectStorage physical-page destinations: `05b84baaeabde9aa50ce882968fae8854269a973`, exact-head run [#50524859133](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133) passed both compiler/test suites, clang-tidy, and compatibility docs; clang-format alone failed in five changed files. Formatter repair artifact [17324591739](https://github.com/HelaFaye/OpenEra/actions/runs/50524859133/artifacts/17324591739) is available. PR #24 is stacked on PR #23 and remains draft.
+
+### External project landscape
+- Added [`docs/ARM64-COMPATIBILITY-LANDSCAPE.md`](ARM64-COMPATIBILITY-LANDSCAPE.md). Highball is an Apple-Silicon/macOS architecture analogue with pinned Wine/renderer components and x86-64 Windows renderer DLLs run through FEX; Hangover is the closest open Linux/ARM64 native-Wine + FEX design; CrossOver has publicly demonstrated an ARM64 Linux preview on Ampere/NVIDIA hardware. None is a drop-in for RK3588/MI50 or GameCore.
+- A separate native ARM64 Wine/ARM64EC + FEX module experiment is worth a bounded branch. Keep it independent of the current x86-64 guest/Wine work, use Hangover as a reference, inspect exact license and source revisions, and prove the actual AArch64 Wine+FEX combination before changing VexRock's runtime policy.
+- No direct public Xbox Series X|S/GameCore equivalent was identified in this review. Xenia and xemu target earlier Xbox generations and are not substitutes for OpenEra.
+
+### Immediate next steps
+1. Let #50526906029 finish; do not cancel its active Windows prerequisite.
+2. If the current PE smoke reaches the Windows version banner, stage/launch only OpenEra CLI `--help`; record that as process-start evidence only. If it fails, use the exact trace and do not bypass its assertions.
+3. Repin/retest the focused workflow against OpenEra PR #23 head `62ac30b...` after the current run, then reassess whether PR #20 can be folded into PR #19.
+4. Apply the formatter artifact to OpenEra PR #24's five named files, inspect the diff, and rerun exact-head CI.
+5. Keep native ARM64 Wine/Hangover as a separate feasibility spike; do not alter the currently running x86-64 guest path.
+6. Run on actual Orange Pi 5 Plus hardware before making PCIe, AMDGPU, KFD, Vulkan, MI50, display, or gaming claims. Keep Mali-G610 and MI50 per-device evidence separate.
+7. Do not install Proton/VKD3D-Proton until the target GPU independently satisfies the pinned release's Vulkan/descriptor requirements and a real Vulkan workload works.
+8. Keep OpenEra's GPL-3.0 source in its own repository and preserve its clean-room restrictions. No retail XVC decryption, proprietary payloads, firmware, keys, dumps, or title data in Git/CI.
+
+Historical progress below is retained. Its older branch heads and "pending" labels are superseded where this dated status entry reports newer exact-head results.
+
+---
+
+## 2026-12-19 — Wine 9 PE builtin directory search follow-up
+
+- Native ARM64 FEX run [#50519439982](https://github.com/HelaFaye/VexRock/actions/runs/50519439982), with OpenEra `e8bfac353779d4bb6e95e1916d9599f379332912`, passed the Windows x64 build/CTest, provisioned the pinned Ubuntu 24.04 x86-64 guest, installed Wine 9.0 amd64 and i386 packages, and passed the Wine version smoke. The generic Windows PE smoke then failed during prefix initialization because Wine could not locate builtin `kernel32.dll`; OpenEra CLI was correctly not attempted.
+- Verified Wine 9.0 source: `WINEDLLPATH` feeds the Unix loader's shared-library lookup, whereas the PE builtin fallback loop reads `WINEDLLDIR0`, `WINEDLLDIR1`, ... and appends the PE architecture subdirectory itself (`x86_64-windows` or `i386-windows`). The previous candidate set only `WINEDLLPATH`; it did not populate the PE loader roots.
+- Updated the PE smoke, OpenEra CLI smoke and embedded image-customizer PE helper to export `WINEDLLDIR0` from `libwine:amd64` and `WINEDLLDIR1` from `libwine:i386`, while retaining `WINEDLLPATH` for Unix libraries. Fixtures now require both interfaces and the reported PE-root pair.
+- This is a source-backed correction awaiting a fresh native ARM64 run; Windows PE execution and OpenEra CLI startup are still unpassed. No D3D12/VKD3D-Proton, MI50, physical board or GTA VI qualification is claimed.
+
+## 2026-12-19 — OpenEra exact-head pin corrected after syntax regression
+
+- OpenEra integration head `7bd6b543f59daa315edca238f5f23e4b3733c11d` attempted to add the explicit `noexcept` guarantee to the private save-update constructor but duplicated the specifier on its definition. Clang-CL run [#50518862041](https://github.com/HelaFaye/OpenEra/actions/runs/50518862041) stopped at the syntax error; its MSVC and clang-tidy jobs were left running.
+- OpenEra corrected the definition without changing behavior and advanced to immutable head `e8bfac353779d4bb6e95e1916d9599f379332912`. This is now the VexRock focused workflow's downstream pin.
+- The previous VexRock workflow attempt at `94d9e20af5ddf04fd8ec5bc4037f1588d0a4b5d5` remains preserved as exact-head evidence; the new revision gets a separate run because the FEX workflow concurrency group includes the PR head SHA.
+- No FEX/Wine, PE, CLI, Vulkan, D3D12, GameCore, MI50 or physical Orange Pi success is claimed.
+
+## 2026-12-19 — Read-only Vulkan capability evidence collector
+
+- Added `scripts/vexrock-vulkan-capability-audit.sh` to preserve multi-GPU `vulkaninfo` summary/full output, per-GPU Vulkan Profiles JSON where supported, PCI/sysfs identity, active ICD manifest contents, and Mesa/Vulkan package versions.
+- Added synthetic two-adapter fixture coverage for per-GPU JSON capture, raw report preservation, missing-tool handling, and refusal to overwrite prior audit output.
+- Documented the upstream VKD3D-Proton driver feature requirements and the distinction between enumeration/feature inventory, actual Vulkan workload execution, D3D12 device creation, and title compatibility.
+- The change is isolated in the VexRock validation branch; CI covers script control flow only. No Orange Pi/MI50 device report has yet been collected and no VKD3D-Proton readiness is claimed.
+
+## 2026-12-19 — OpenEra exact-head save/LDS test follow-up
+
+- The combined OpenEra [PR #22](https://github.com/HelaFaye/OpenEra/pull/22) now points to corrected source SHA `94d9e20af5ddf04fd8ec5bc4037f1588d0a4b5d5`. This includes the explicit `noexcept` declaration fix, the save-update move-ownership test corrected to retain the original container identity, and the parenthesized LDS reverse-subtract output assertion.
+- The preceding OpenEra head `360b8a41bd63a3e633e8ffb0782e08a92c7febde` had passed clang-format/clang-tidy and compatibility docs; Windows CTest then failed two assertions (one move-assignment expectation and one HLSL string spelling), while MSVC C++ Core Check reported C26440 for the private Update constructor. The corrected constructor signature and test assertions are now in the current head. The new exact-head aggregate run is queued.
+- VexRock's focused downstream workflow is repinned to the same immutable OpenEra SHA. It will rebuild/test on Windows, then only on success run the native ARM64 FEX/Wine/Windows-PE/OpenEra CLI chain.
+- No FEX/Wine success, Vulkan device result, D3D12/VKD3D-Proton compatibility, GameCore title, MI50 or physical Orange Pi qualification is claimed.
+
+## 2026-12-19 — OpenEra exact-head LDS regression follow-up
+
+- The previous dedicated validation [#50514525764](https://github.com/HelaFaye/VexRock/actions/runs/50514525764) built OpenEra `f15543036b4a47299fbb46667b97d756a177e121`. Windows MSVC/Core Check completed the build and CTest but the suite reported 360/362 passed. The two failures were translator string assertions: subword output used decimal masks where the tests expected hexadecimal tokens, and the legacy counter test expected base LDS encodings to write VDST despite the GFX10 operand grammar.
+- OpenEra corrected both issues and advanced the integration candidate to `e6a710de7ecc7250780393c422b1a2a6f1ed10c8`. VexRock's focused downstream workflow is now pinned to that immutable SHA. The next Windows build/CTest and dependent FEX/Wine/PE/CLI smoke run are pending.
+- Earlier exact-head validation attempts remain preserved as diagnostic evidence. Workflow concurrency is keyed by the pull-request head SHA and `cancel-in-progress: false`.
+- No physical Orange Pi/MI50, D3D12/VKD3D-Proton, GameCore title, or GTA VI qualification is claimed.
+
+## 2026-12-19 — OpenEra combined candidate refreshed after compiler and LDS corrections
+
+- OpenEra's combined PR #22 advanced from `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802` through the public-ISA/LLVM LDS VDST correction at `c3d34e33aef9ee656981df2ceb6b56d99b1b41a5`, then fixed the Clang-CL warning-as-error for `Manifest::Blobs` with explicit `.Blobs = {}` initialization.
+- Current immutable integration candidate: `f15543036b4a47299fbb46667b97d756a177e121`. The focused downstream workflow now pins this exact revision.
+- The Windows x64 combined build and full CTest, then native ARM64 FEX/Wine/Windows-PE/OpenEra CLI gates, remain pending. Earlier VexRock and OpenEra candidate runs stay recorded against their own source heads.
+- The focused FEX/Wine workflow now keys concurrency by pull-request head SHA and disables in-progress cancellation. This lets exact-head runs coexist instead of replacing queued validation runs for earlier SHAs.
+- No D3D12, VKD3D-Proton, GameCore title, MI50, physical Orange Pi, or GTA VI qualification is claimed.
+
+## 2026-12-19 — Combined OpenEra candidate and independent FEX/Wine gate
+
+- OpenEra's combined candidate PR #22 is now at immutable head `a70adbc9a7102c4b1cacf2f3f44c8deecdd37802`. Its preceding aggregate run [#50513027500](https://github.com/HelaFaye/OpenEra/actions/runs/50513027500) enabled MSVC C++ Core Check successfully, then failed the build on MSVC C4702 in the provider-directory guard. The guard's loop returned on the first entry, making its iterator increment unreachable. The integration candidate now uses a single-entry probe and includes a regression test that an unmarked non-empty provider directory is rejected rather than adopted.
+- OpenEra's new exact-head pull-request run [#50513669661](https://github.com/HelaFaye/OpenEra/actions/runs/50513669661) was queued at the last status check. The earlier MSVC failure is not a pass; compatibility docs, Clang-CL, lint and MSVC must all complete against the updated head.
+- VexRock PR #18 merged the Wine package-root fix and expanded LDS candidate matrix into `integration/all-open-prs-20261219`. Its run [#50510263000](https://github.com/HelaFaye/VexRock/actions/runs/50510263000) passed x64 and ARM64 shell suites, workflow lint, and Armbian board metadata. The initial combined-fork build pinned to the older OpenEra PR #1 head failed two LDS CTest cases; consequently the dependent FEX/Wine CLI job was skipped. Independent feature-candidate builds remain in progress/queued; do not treat this as an aggregate pass.
+- Added a separate `.github/workflows/openera-integration-fex.yml` experiment, pinned to the exact OpenEra combined head above. It builds with MSVC + C++ Core Check + CTest, uploads only the runtime output, then runs on a native ARM64 hosted runner through FEX guest setup, pinned Wine startup, built-in Windows PE execution, and OpenEra CLI `--help`. This does not invoke a title or proprietary content.
+- Wine 9's loader uses each `WINEDLLPATH` item as a package/search root and appends architecture-specific PE/Unix directories. The current scripts validate both amd64/i386 package contents and export those package roots. Real PE/CLI results remain pending.
+- No D3D12/VKD3D-Proton, GameCore title, MI50, physical Orange Pi, or GTA VI qualification is claimed.
 ## 2026-12-19 — DS assembler fixture corrections and exact-head CI pins
 
 - Corrected OpenEra PRs #17–21 to pass raw 8-bit VGPR indices to the DS instruction assembler instead of VOP-encoded `V(n)` operands. Added operand-specific translator assertions so a malformed fixture cannot falsely validate only the presence of an atomic intrinsic.
@@ -606,6 +764,29 @@ The two extracted artifacts are validation evidence only. This does not authoriz
 - No DDR firmware was changed or packaged. The x86-64 and ARM64/QEMU extraction checks validate the read-only userspace extractor and pinned inputs only, not RK3588 DRAM behavior or physical RowHammer mitigation.
 
 
+## 2026-12-19 — refresh combined OpenEra validation pin
+
+- The combined OpenEra Windows validation on prior pin `6abea58cad59ce64a04309f718d2e5accf48e5c8` failed at MSVC C++ Core Check with C26439 for `LocalSaveStore::Update`'s private move-taking constructor. The OpenEra integration branch corrected the constructor to `noexcept`, corrected move-ownership and generated-HLSL regression expectations, and recorded the failure in its integration validation ledger.
+- Updated this PR's Windows build input to exact OpenEra aggregate candidate `7bd6b543f59daa315edca238f5f23e4b3733c11d`. This includes all integrated work and the new Core Check/test corrections.
+- The Windows build must pass before the dependent native ARM64 FEX + Wine CLI launch job runs. The earlier failure and skipped FEX job are not a validation pass.
+- The new exact-head workflow run is required; this change does not qualify a game title, MI50 hardware, D3D12/VKD3D-Proton, or production distro image.
+
+
+### OpenEra aggregate validation pin correction
+
+- The intermediate OpenEra candidate `7bd6b543f59daa315edca238f5f23e4b3733c11d` had a duplicate `noexcept` token in the out-of-line `LocalSaveStore::Update` constructor definition from concurrent changes. OpenEra fixed it in `e8bfac353779d4bb6e95e1916d9599f379332912`; the header and definition now each have one `noexcept`.
+- Updated the combined OpenEra Windows build input in this validation branch to `e8bfac353779d4bb6e95e1916d9599f379332912`. Re-run Windows build and CTest on this exact pin before attempting the dependent ARM64 FEX/Wine CLI smoke.
+- The prior run against the older pin was superseded; its failure is not evidence about this updated candidate.
+
+
+## 2026-12-19 — Wine 9 PE loader trace for exact-path diagnosis
+
+- The current native FEX/Wine follow-up [#50521060041](https://github.com/HelaFaye/VexRock/actions/runs/50521060041) has passed the Windows x64 MSVC/Core Check + CTest job. Its ARM64 job has provisioned the FEX guest and is installing the pinned amd64/i386 Wine 9.0 packages; no PE or OpenEra CLI result is available yet.
+- Additional source review of Wine 9.0 `dlls/ntdll/unix/env.c` shows `WINEDLLDIR<n>` is classified as a dynamic/internal variable: Wine regenerates those Windows-process variables from its Unix `dll_paths` array rather than treating shell exports as authoritative overrides. `WINEDLLPATH` is the Unix-side input that populates `dll_paths`; the explicit `WINEDLLDIR0/1` exports are retained as declared expected roots, but the next trace must prove the paths Wine actually attempted.
+- Enabled Wine's `+file` debug channel alongside `+loaddll,+module,+seh`. On prefix/PE failure the script now filters and prints the kernel32/kernelbase/ntdll, architecture-specific PE/Unix directory and failed-module lookup trace, while preserving the full log in the disposable CI prefix artifact/output path.
+- Updated the smoke fixture to require this lookup-diagnostic path. This progress-file update is also a trigger for a fresh exact-head native ARM64 FEX/Wine workflow run on the current validation branch.
+- Do not call the WINEDLLDIR export a proven fix unless the next native run demonstrates successful Wine PE execution. The OpenEra CLI step remains strictly downstream of that gate.
+
 ## 2026-12-19 — refresh the aggregate OpenEra pin after exact-head CI failure
 
 - VexRock integration head `84b936f8192d03cb1c024d4de9f407be438252ab` passed shell checks on both x86-64 and ARM64, workflow lint, board-metadata validation, and the pinned AMDGPU kernel build.
@@ -614,6 +795,46 @@ The two extracted artifacts are validation evidence only. This does not authoriz
 - Updated only the combined OpenEra fork job's immutable checkout pin in `.github/workflows/ci.yml` from `6abea58...` to `e8bfac...`. The per-feature Windows jobs remain pinned to their respective individual PR heads so they continue to test those isolated changes.
 - Fresh VexRock integration CI on the updated branch head is required before the aggregate candidate can be marked green. No source-test assertions were relaxed.
 - Separately, VexRock PR #20 remains a draft validation branch. Its first ARM64 FEX/Wine run passed x86-64 guest startup and Wine 9.0 version checks but failed Windows PE prefix initialization because builtin `kernel32.dll` was not found; the OpenEra CLI stage was skipped. The follow-up adds Wine 9 PE search-root configuration and is awaiting native validation. This is not yet integrated into this platform candidate.
+
+
+
+## 2026-12-19 — synchronize embedded PE smoke after exact-head shell regression
+
+- Focused validation head `7d51ff9091a95a37d9c30ea81de4a28a5c33eb79` correctly failed both x86-64 and ARM64 shell matrices in [CI #50522298729](https://github.com/HelaFaye/VexRock/actions/runs/50522298729): the image customizer's embedded `vexrock-windows-pe-smoke` helper did not match the newly instrumented tracked helper. Shell syntax, ShellCheck, other script tests, workflow lint and board metadata had passed.
+- Replaced only the embedded `PESMOKE` heredoc in `scripts/vexrock-customize-image.sh` with the exact tracked `scripts/vexrock-windows-pe-smoke.sh` contents. The customizer fixture already performs a byte-for-byte comparison between the embedded installed command and tracked source; it remains enabled and was not relaxed.
+- Added the PE/CLI scripts, relevant package/RootFS helpers, the customizer and their shell fixtures to the focused FEX workflow's path filters. A change to one of these runtime helpers must now schedule both the normal shell validation and the native ARM64 FEX/Wine workflow.
+- The FEX run [#50522298717](https://github.com/HelaFaye/VexRock/actions/runs/50522298717) was started on the prior head and does not validate this embedded-helper fix. Current validation branch head after the correction is `857f0009399ce232d9c08c8376ad89642ec84dd3`; a new exact-head run is required.
+
+
+## 2026-12-19 — pre-create Wine prefix drive mappings
+
+The detailed run [#50522423500](https://github.com/HelaFaye/VexRock/actions/runs/50522423500) proves that Wine 9.0's package manifests and the x86_64/i386 `kernel32.dll` files are present and readable in the guest. The loader then tries the expected PE paths through `Z:\\usr\\lib\\...`, but the new prefix's `dosdevices/z:` mapping is not yet available during the first `wineboot --init` loader bootstrap. This is distinct from a missing package or a wrong `WINEDLLPATH`.
+
+The disposable PE smoke prefix now creates the standard `dosdevices/c:` relative link to `../drive_c` and `dosdevices/z:` root link to `/` before invoking `wineboot-stable --init`. It verifies that Z: resolves to the guest root and that the Z:-mapped amd64 and i386 `kernel32.dll` paths are readable. The image-customizer embedded helper is synchronized byte-for-byte with the tracked script, and the shell fixture asserts these mappings are established. This is a source-backed hypothesis to test, not a claimed fix: the focused native ARM64 FEX/Wine rerun must execute cmd.exe and print its Windows version banner before the PE gate can pass.
+
+
+## 2026-12-19 — investigate inaccessible Wine Z: package paths
+
+The first explicit prefix-drive check in run [#50523600543](https://github.com/HelaFaye/VexRock/actions/runs/50523600543), validation head `0bfd1cffb78c3f321546d5b3c7309b448f836e52`, showed that `dosdevices/z:` resolved to `/` but the subsequent package-file read through Z: returned false. That run passed the Windows aggregate build and the x86_64 Linux/Wine version smokes, but failed before prefix initialization and before any Windows PE was launched. The run predates the current diagnostic update and is not a pass.
+
+The PE helper now records the exact dpkg kernel32 paths, prefix path, Z: symlink target, resolved Z:-relative paths, directory metadata and package-file stat data before failing. It reports the actual filesystem-visible reason instead of assuming the symlink model is correct. The image customizer's embedded helper and the source fixture are synchronized with this trace. A new exact-head FEX/Wine run is required.
+
+
+## 2026-12-19 — use relative Wine Z: mapping for FEX path resolution
+
+The exact-head native run [#50524623273](https://github.com/HelaFaye/VexRock/actions/runs/50524623273)
+confirmed that the package DLLs exist and are readable through their direct
+guest paths, but an absolute `dosdevices/z:` symlink to `/` does not resolve
+the same files in FEX's path view. `readlink -f` reported `/`, while a
+`stat` through the symlink returned `ENOENT`. This is now documented as a
+guest path-resolution limitation to investigate, not a missing Wine package.
+
+The current probe replaces the absolute target with a relative
+`../../..` link from `$WINEPREFIX/dosdevices` to the guest root. The helper
+prints the resolved paths and retains the failing lookup trace. The embedded
+image-customizer copy and shell fixture are synchronized. This is still a
+hypothesis until Wine executes the Windows `cmd.exe` PE and emits the version
+banner.
 
 
 ## 2026-12-21 — VexRock aggregate candidate synchronized
@@ -634,3 +855,26 @@ Exact-head checks:
 VexRock PR #20's FEX/Wine validation branch was also forward-synchronized with the new PR #19 base. Its new head is `e19e1a23addbb816910de64938065973365b88b5`, comparing 42 ahead and zero behind base `247763bca14b9fca64377f96d7e88a60d102a67c`. This synchronization changed repository guidance only; it did not change the smoke implementation. The preceding source-equivalent focused run [#50528066415](https://github.com/HelaFaye/VexRock/actions/runs/50528066415) passed Windows build/CTest, FEX provisioning and Wine package/version checks, then failed its Z: path preflight before Wine prefix initialization. Both `kernel32.dll` package files were readable directly but not through `dosdevices/z:`; the Windows `cmd.exe` PE and OpenEra CLI were skipped.
 
 No full VexRock image or physical Orange Pi/MI50 qualification is claimed. The read-only DDR audit does not validate DRAM integrity or RowHammer mitigation.
+
+## 2026-12-21 — stage OpenEra under the guest RootFS /opt
+
+Focused FEX/Wine run [#50770963599](https://github.com/HelaFaye/VexRock/actions/runs/50770963599) at PR #20 head `a78517e1eacdb093350a0a18fe42ab7508b4c1c3` passed every step through Wine's built-in Windows `cmd.exe` PE, then failed in the OpenEra CLI step with `cd: can't cd to /tmp/vexrock-openera`. The workflows had copied the build to `$guest_root/tmp/vexrock-openera/`, but inside FEXBash `/tmp` is the host's `/tmp`: the same run's PE smoke created and used its Wine prefix at the host path `/tmp/vexrock-wine-pe.*`.
+
+- Both workflows (`openera-integration-fex.yml` and the `ci.yml` OpenEra job) now stage under `$guest_root/opt/vexrock-openera/`.
+- `scripts/vexrock-openera-cli-smoke.sh` first runs a FEXBash probe that requires `/opt/vexrock-openera/openera.exe` to be visible in the guest and fails with a specific message before Wine starts; the launch then runs from `/opt/vexrock-openera`. The Wine prefix stays under host `/tmp`, as in the passing PE smoke.
+- `tests/test-vexrock-openera-cli-smoke.sh` checks that the probe runs first, that an invisible executable fails before any Wine launch, that the launch never uses guest `/tmp`, and that both workflows stage under `/opt`. Against the previous script and workflows it fails at the new probe check.
+
+Exact-head run [#50780573090](https://github.com/HelaFaye/VexRock/actions/runs/50780573090) at `3bcadaed39ebc4d8506f8ea45cfb7b2d937f1bfe` showed FEX's behaviour more precisely: the probe `test -f /opt/vexrock-openera/openera.exe` succeeded inside FEXBash, but the launch's `cd /opt/vexrock-openera` still failed. FEX resolves the RootFS-only guest path for file lookups, not for `chdir`.
+
+- The smoke now does what the passing Windows PE smoke does: it obtains the extracted RootFS's real host path from `vexrock-setup-fex-rootfs --path` (both workflows pass `VEXROCK_FEX_SETUP` to the step), checks `openera.exe` is staged there, and passes `VEXROCK_FEX_ROOTFS_PATH` and `VEXROCK_OPENERA_DIR=<RootFS>/opt/vexrock-openera` into FEXBash.
+- The probe now performs exactly the launch's operations (`cd` into that directory and find `./openera.exe`) before Wine starts. The guest command enters the same host directory and, as in the PE smoke, pre-creates `C:` and points `Z:` at the extracted RootFS before `wineboot`.
+- The shell regression rejects an unstaged executable before any FEXBash call, checks that the probe and launch receive the RootFS host path, requires the `Z:` mapping, and rejects entering OpenEra through the redirected guest `/opt` or `/tmp` paths. It fails against the `3bcadae` script.
+
+Exact-head run [#50829618850](https://github.com/HelaFaye/VexRock/actions/runs/50829618850) at `0f4becaa706cf3e240ee1c6c73ff6dde1af27062` passed the probe and entered the staged directory; Wine then ran for about 21 s and the launch failed with no output under `WINEDEBUG=-all`.
+
+- Inferred cause, not yet observed: this workflow builds OpenEra with `-DCMAKE_BUILD_TYPE=Debug`, and OpenEra's `cmake_minimum_required(VERSION 3.25)` makes CMake's default runtime `/MDd` for `openera.exe` and `OpenEraTlsSlot.dll` (only its test fixtures set `MultiThreadedDLL`). A `/MDd` image imports `ucrtbased.dll`/`vcruntime140d.dll`, which are not redistributable and not provided by Wine. The artifact could not be downloaded from this investigation's network to confirm the imports directly. OpenEra source at `e8bfac35` uses no debug-CRT-only APIs.
+- The focused Windows build keeps Debug code and its CTest gate but links the release DLL runtime (`-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL`). `ci.yml`'s OpenEra FEX job already builds Release.
+- New `scripts/vexrock-pe-imports.py` lists a PE's normal and delay-load DLL imports without executing it; both ARM64 jobs run it with `--forbid-debug-crt` on every staged `.exe`/`.dll` before Wine. `tests/test-vexrock-pe-imports.sh` covers synthetic PE32+ images; the lister also matched `objdump -p` on a real MSVC-built PE (setuptools `cli-64.exe`, 10 imports).
+- On a failed launch the smoke now reports `OPENERA_WINE_STATUS` and reruns once with `WINEDEBUG=err+all,+loaddll,+module`, printing the loader trace.
+
+Exact-head runs at `9fb800840447a8da5fd86ee0ad2efc968d93f788` passed: focused FEX/Wine [#50832389116](https://github.com/HelaFaye/VexRock/actions/runs/50832389116) (Windows x64 build and CTest; native ARM64 job) and general CI [#50832389047](https://github.com/HelaFaye/VexRock/actions/runs/50832389047). The ARM64 job reported `FEX_GUEST_ARCH=x86_64`, `WINE_GUEST_VERSION=wine-9.0`, the built-in `cmd.exe` banner `Microsoft Windows 10.0.19043`, release-runtime-only imports for `openera.exe` (`MSVCP140.dll`, `MSVCP140_ATOMIC_WAIT.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `api-ms-win-crt-*`) and `OpenEraTlsSlot.dll`, and `OPENERA_CLI_HELP=passed` (the `Usage:` and `openera run <title folder>` lines). The debug-runtime cause is supported by the fix but was not directly observed, because the earlier Debug artifact's imports were never listed. A passing CLI help start proves only that the OpenEra CLI starts under FEX + Wine; it does not qualify GameCore, D3D12, title loading or GTA VI.

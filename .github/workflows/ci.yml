@@ -65,6 +65,9 @@ jobs:
       - name: Test VexRock downstream image customizer
         run: bash tests/test-vexrock-customize-image.sh
 
+      - name: Test read-only Vulkan capability evidence collector
+        run: bash tests/test-vexrock-vulkan-capability-audit.sh
+
       - name: Test per-user FEX guest RootFS provisioning
         run: bash tests/test-vexrock-fex-rootfs.sh
 
@@ -86,11 +89,14 @@ jobs:
       - name: Test OpenEra CLI Wine-prefix smoke wrapper
         run: bash tests/test-vexrock-openera-cli-smoke.sh
 
+      - name: Test Windows PE import lister
+        run: bash tests/test-vexrock-pe-imports.sh
+
       - name: Test VexRock image build wrapper
         run: bash tests/test-build-vexrock-image.sh
 
       - name: ShellCheck VexRock runtime setup and CLI smoke scripts
-        run: shellcheck --severity=warning scripts/vexrock-customize-image.sh scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-smoke.sh scripts/vexrock-fex-guest-chroot.sh scripts/vexrock-install-guest-wine.sh scripts/vexrock-wine-smoke.sh scripts/vexrock-windows-pe-smoke.sh scripts/vexrock-openera-cli-smoke.sh tests/test-vexrock-customize-image.sh tests/test-vexrock-fex-rootfs.sh tests/test-vexrock-fex-smoke.sh tests/test-vexrock-fex-guest-chroot.sh tests/test-vexrock-openera-cli-smoke.sh
+        run: shellcheck --severity=warning scripts/vexrock-customize-image.sh scripts/vexrock-vulkan-capability-audit.sh scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-smoke.sh scripts/vexrock-fex-guest-chroot.sh scripts/vexrock-install-guest-wine.sh scripts/vexrock-wine-smoke.sh scripts/vexrock-windows-pe-smoke.sh scripts/vexrock-openera-cli-smoke.sh tests/test-vexrock-customize-image.sh tests/test-vexrock-fex-rootfs.sh tests/test-vexrock-fex-smoke.sh tests/test-vexrock-fex-guest-chroot.sh tests/test-vexrock-openera-cli-smoke.sh
 
       - name: Check whitespace errors
         run: git diff --check
@@ -260,10 +266,14 @@ jobs:
             }
           done
           test -f openera-dist/openera.exe
-          install -d "$guest_root/tmp/vexrock-openera"
-          cp -a openera-dist/. "$guest_root/tmp/vexrock-openera/"
+          find openera-dist -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
+            | xargs -0 python3 scripts/vexrock-pe-imports.py --forbid-debug-crt
+          install -d "$guest_root/opt/vexrock-openera"
+          cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
 
       - name: Launch OpenEra CLI under initialized Wine + FEX
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
         run: bash scripts/vexrock-openera-cli-smoke.sh
 
 

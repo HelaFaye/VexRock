@@ -10,8 +10,19 @@ log() {
   printf '[vexrock-openera-smoke] %s\n' "$*"
 }
 
+SETUP=${VEXROCK_FEX_SETUP:-vexrock-setup-fex-rootfs}
 FEXBASH=${VEXROCK_FEXBASH:-FEXBash}
+command -v "$SETUP" >/dev/null 2>&1 || fail "the per-user FEX RootFS setup command is missing."
 command -v "$FEXBASH" >/dev/null 2>&1 || fail "FEXBash is missing."
+GUEST_ROOT=$("$SETUP" --path) || fail "could not determine the extracted FEX RootFS directory."
+[[ "$GUEST_ROOT" == /* && -d "$GUEST_ROOT" && ! -L "$GUEST_ROOT" ]] \
+  || fail "the extracted FEX RootFS path is not a real absolute directory: $GUEST_ROOT"
+# FEXBash is not a chroot. Guest /tmp is the host's /tmp, and although FEX resolves
+# guest /opt/... for file lookups, it cannot chdir into a RootFS-only directory. Use the
+# extracted RootFS's real host path, as the Windows PE smoke does.
+OPENERA_DIR="$GUEST_ROOT/opt/vexrock-openera"
+[ -f "$OPENERA_DIR/openera.exe" ] \
+  || fail "openera.exe is not staged in the extracted FEX RootFS: $OPENERA_DIR/openera.exe"
 
 GUEST_COMMAND=$(cat <<'GUEST'
 set -eu
@@ -21,7 +32,16 @@ guest_arch=$(uname -m)
   exit 61
 }
 
-cd /tmp/vexrock-openera
+guest_root=${VEXROCK_FEX_ROOTFS_PATH:-}
+openera_dir=${VEXROCK_OPENERA_DIR:-}
+case "$guest_root" in
+  /*) [ -d "$guest_root/usr/lib" ] || { echo "the extracted FEX RootFS is unavailable inside FEXBash: $guest_root" >&2; exit 80; } ;;
+  *) echo "FEX RootFS host path must be absolute: $guest_root" >&2; exit 80 ;;
+esac
+cd "$openera_dir" || {
+  echo "cannot enter the staged OpenEra directory inside FEXBash: $openera_dir" >&2
+  exit 62
+}
 [ -f ./openera.exe ] || {
   echo "OpenEra CLI executable is missing from the staged guest directory" >&2
   exit 62
@@ -91,11 +111,19 @@ for dll in kernel32.dll kernelbase.dll ntdll.dll; do
     exit 79
   }
 done
-# WINEDLLPATH takes package/search roots; Wine appends its architecture
-# specific PE and Unix directories while resolving builtin modules.
+# WINEDLLPATH feeds Wine's Unix builtin-library lookup.
+# The PE builtin loader uses WINEDLLDIR<n> and appends its PE architecture
+# directory (x86_64-windows or i386-windows) to each root.
 export WINEDLLPATH="$wine64_dll_root:$wine32_dll_root${WINEDLLPATH:+:$WINEDLLPATH}"
+export WINEDLLDIR0="$wine64_dll_root"
+export WINEDLLDIR1="$wine32_dll_root"
 
 wine_prefix=$(mktemp -d /tmp/vexrock-openera-wine.XXXXXX)
+# As in the passing Windows PE smoke, pre-create C: and point Z: at the extracted
+# RootFS so Wine can map the staged executable and its builtin DLLs to DOS paths.
+mkdir -p "$wine_prefix/dosdevices" "$wine_prefix/drive_c"
+ln -sfn ../drive_c "$wine_prefix/dosdevices/c:"
+ln -sfn "$guest_root" "$wine_prefix/dosdevices/z:"
 preserve_prefix=0
 cleanup() {
   status=$?
@@ -119,10 +147,18 @@ export WINEDEBUG=-all
   exit 68
 }
 
-output=$("$wine_command" ./openera.exe --help 2>&1) || {
+openera_status=0
+output=$("$wine_command" ./openera.exe --help 2>&1) || openera_status=$?
+if [ "$openera_status" -ne 0 ]; then
+  printf 'OPENERA_WINE_STATUS=%s\n' "$openera_status" >&2
   printf '%s\n' "$output" >&2
+  # WINEDEBUG=-all hides loader errors such as an unresolved DLL import; rerun once with them.
+  echo "Wine error and loader trace for openera.exe --help:" >&2
+  WINEDEBUG=err+all,+loaddll,+module "$wine_command" ./openera.exe --help > "$wine_prefix/openera-trace.log" 2>&1 || true
+  grep -Ei 'err:|loaddll|c0000135|not found|import' "$wine_prefix/openera-trace.log" | tail -n 120 >&2 || true
+  tail -n 40 "$wine_prefix/openera-trace.log" >&2 || true
   exit 69
-}
+fi
 printf '%s\n' "$output" | grep -Fq 'Usage:' || {
   echo "OpenEra CLI help banner is missing" >&2
   printf '%s\n' "$output" >&2
@@ -137,12 +173,20 @@ printf '%s\n' "$output" | grep -Fq 'openera run <title folder>' || {
 printf 'FEX_GUEST_ARCH=%s\n' "$guest_arch"
 printf 'WINE_GUEST_VERSION=%s\n' "$wine_version"
 printf 'WINEDLLPATH=%s\n' "$WINEDLLPATH"
+printf 'WINE_BUILTIN_DLL_DIRS=%s\n' "$WINEDLLDIR0:$WINEDLLDIR1"
 printf 'OPENERA_CLI_HELP=passed\n'
 GUEST
 )
 
+# Probe exactly what the launch does (enter the directory, find ./openera.exe) before Wine starts.
+# shellcheck disable=SC2016 # expanded by the guest shell from the exported variable
+visibility=$(VEXROCK_OPENERA_DIR="$OPENERA_DIR" "$FEXBASH" -c 'cd "$VEXROCK_OPENERA_DIR" && test -f ./openera.exe && echo "OPENERA_GUEST_VISIBLE=$VEXROCK_OPENERA_DIR/openera.exe"' 2>&1) || true
+grep -Fqx "OPENERA_GUEST_VISIBLE=$OPENERA_DIR/openera.exe" <<< "$visibility" \
+  || fail "openera.exe is not visible inside the FEX guest at $OPENERA_DIR: $visibility"
+log "openera.exe is visible inside the FEX guest at $OPENERA_DIR."
+
 log "Launching only openera.exe --help through wine-stable inside FEX."
-output=$("$FEXBASH" -c "$GUEST_COMMAND" 2>&1) || fail "OpenEra CLI did not start under FEX + Wine: $output"
+output=$(VEXROCK_FEX_ROOTFS_PATH="$GUEST_ROOT" VEXROCK_OPENERA_DIR="$OPENERA_DIR" "$FEXBASH" -c "$GUEST_COMMAND" 2>&1) || fail "OpenEra CLI did not start under FEX + Wine: $output"
 printf '%s\n' "$output"
 grep -Fqx 'FEX_GUEST_ARCH=x86_64' <<< "$output" || fail "FEX guest did not report x86_64."
 grep -Eq '^WINE_GUEST_VERSION=wine-9\.' <<< "$output" || fail "Wine 9.x version marker is missing."

@@ -26,6 +26,9 @@
 
 ## Phase 2 — Graphics and compute capability
 
+- [x] Add a read-only Vulkan evidence collector that captures per-device summaries, full vulkaninfo properties/features/limits, Vulkan Profiles JSON where supported, ICD manifests, and PCI/package identity. CI validates the collector with synthetic multi-device fixtures only.
+- [ ] Run the collector on the physical Orange Pi and identify the Mali-G610 and MI50 adapters independently.
+- [ ] Screen each adapter against the exact pinned VKD3D-Proton driver requirements, including Vulkan 1.3, descriptor indexing and UpdateAfterBind limits, required device features, and extensions.
 - [ ] Verify Mesa/RADV Vulkan device enumeration and a real Vulkan workload on the MI50.
 - [ ] Verify PRIME/offload behavior independently from Vulkan ICD selection.
 - [ ] Test KFD discovery, `rocminfo`, HIP runtime initialization, memory allocation, queue creation, and actual kernel execution as separate gates.
@@ -46,7 +49,8 @@
 - [ ] Test Gamescope, xemu, FEX, and any Proton/Wine path individually; record architecture/thunk requirements and limitations. Validate the exact RootFS mount and run a synthetic x86-64 Linux program under FEX, then pin/test Windows Wine/Proton.
 - [x] Confirm the intended target is local Xbox Series X|S GameCore, not Windows PC; retain FEX/Wine as generic Windows-PE groundwork only.
 - [x] Audit OpenEra at immutable commit `4512c123b1c4330e91daa361ebd2cc5c04b63573`; record its Windows x64 host limitation, early GameCore API/graphics coverage, GPL-3.0 provenance, and unencrypted-only XVC parser boundary in [GTA-VI feasibility](GTA-VI-FEASIBILITY.md).
-- [x] Add PR CI jobs that build/test the owned `HelaFaye/OpenEra` fork at an immutable commit on Windows x64, then provision the real FEX Ubuntu 24.04 guest + pinned Wine on native ARM64 and launch only the OpenEra CLI `--help` path. This is process-portability testing only; no title/game package is used. **Current fork-candidate CI and Wine prefix initialization are pending exact-head results.**
+- [x] Add a focused downstream workflow that builds/tests the combined OpenEra integration candidate at immutable SHA `e8bfac353779d4bb6e95e1916d9599f379332912` on Windows x64, then provisions the pinned FEX Ubuntu 24.04 guest + Wine on native ARM64 and runs the generic Windows-PE and OpenEra CLI `--help` smokes. This is process-portability testing only; no title/game package is used.
+- [ ] Pass the exact-head OpenEra MSVC + C++ Core Check + CTest gate and the dependent native ARM64 FEX/Wine/Windows-PE/CLI sequence. Keep this separate from individual instruction-candidate jobs and from D3D12/GameCore/hardware qualification.
 - [ ] After the CLI smoke, assess an original synthetic GameCore-style PE fixture using only public documentation and OpenEra's supported test interface. Do not use retail game payloads.
 - [ ] Determine whether an authorized, supported route exists to provide an unpacked GameCore title folder. Encrypted retail XVC packages and decryption remain out of scope; do not build a package bypass.
 - [ ] Evaluate the Windows D3D12-to-Linux/Vulkan path and MI50 gfx906 feature coverage separately. No OpenEra D3D12, RDNA2 shader translation, or GTA VI compatibility claim until the exact route passes tests.
@@ -233,9 +237,20 @@ A release must not be described as MI50-supported until the exact target has pas
 - [ ] Pass the refreshed OpenEra PR #16 candidate through Windows MSVC + C++ Core Check + Catch2.
 - [x] Add a dedicated VexRock Windows MSVC + C++ Core Check + Catch2 job for OpenEra PR #21 at immutable SHA `238f50e9ebc929c7ce2140fad523becd78a451a9`.
 - [ ] Pass the OpenEra PR #21 `DS_RSUB_U32`, `DS_INC_U32`, `DS_DEC_U32` and `_RTN` candidate through Windows MSVC + C++ Core Check + Catch2.
-- [ ] Rerun the real ARM64 FEX/Wine Windows-PE smoke after package-derived amd64/i386 Wine builtin roots are exported through `WINEDLLPATH`.
+- [ ] Rerun the real ARM64 FEX/Wine Windows-PE smoke after exporting `WINEDLLDIR0`/`WINEDLLDIR1` for PE builtin lookup and `WINEDLLPATH` for Unix builtin libraries.
 - [ ] Only after the Windows-PE smoke passes, rerun OpenEra CLI `--help` under FEX + Wine. This still proves process startup only.
 - [ ] Keep MI50 physical hardware, Vulkan/D3D12/VKD3D-Proton, authorized GameCore title input, and GTA VI compatibility as independent unqualified gates.
+
+
+## 2026-12-19 — ARM64 Windows compatibility landscape and handoff
+
+- Added [`docs/ARM64-COMPATIBILITY-LANDSCAPE.md`](ARM64-COMPATIBILITY-LANDSCAPE.md) to compare Highball, Hangover, CrossOver ARM64 Linux, FEX, Box64, Winlator, and SBC gaming distributions. These projects overlap only parts of this work; none of the projects reviewed is a drop-in replacement for VexRock's RK3588/MI50 platform or OpenEra's Xbox Series X|S GameCore runtime.
+- Added [`docs/HANDOFF-2026-12-19.md`](HANDOFF-2026-12-19.md) with immutable PR heads, exact CI results, limitations, review order, and next actions.
+- VexRock PR #20 (focused FEX/Wine validation) is at head `4a5bed3536588aac6be7721a8ef27af6d301e6f0`. Its general shell/metadata CI [#50526905998](https://github.com/HelaFaye/VexRock/actions/runs/50526905998) passed on both x86-64 and ARM64. Focused workflow [#50526906029](https://github.com/HelaFaye/VexRock/actions/runs/50526906029) is in progress; its Windows x64 build is the active prerequisite. It pins OpenEra `e8bfac353779d4bb6e95e1916d9599f379332912`, so it does not yet exercise OpenEra PR #23's newer `62ac30b9d691bf2f9aef8ad548c4d0ce5d9762cb`.
+- The PR #20 relative Z-drive target `../../..` is a diagnostic experiment. The prior exact-head run [#50524623273](https://github.com/HelaFaye/VexRock/actions/runs/50524623273) failed in the script's Z-drive path preflight (`stat` returned ENOENT) before Wine prefix initialization; it is not evidence that Windows PE execution itself failed on that head.
+- VexRock PR #19 platform integration head remains `d50b746f0f72e22b01e22a076a564651a3152701`. General CI [#50521540281](https://github.com/HelaFaye/VexRock/actions/runs/50521540281) failed at the dependent FEX/Wine PE gate and skipped the OpenEra CLI stage. Its Windows aggregate build, board metadata, workflow lint, and x86-64/ARM64 script matrices passed. The pinned AMDGPU/KFD cross-build [#50521540261](https://github.com/HelaFaye/VexRock/actions/runs/50521540261) completed successfully; pinned Armbian profile and read-only DDR extraction checks passed. These are cross-build/static/script results, not a physical Orange Pi boot or MI50 runtime result.
+- Parallel implementation research: add a separate feasibility spike for native ARM64 Wine/ARM64EC with FEX modules (Hangover is the strongest open Linux ARM64 analogue). Keep the current x86-64 FEX guest + x86-64 Wine path intact until both are compared on the target. Do not mark ARM64EC Wine available until an AArch64 Wine build is actually produced and tested with the matching FEX modules.
+- Keep the release evidence ladder separate: x86-64 Windows build; FEX Linux guest command; Wine loader version; Windows PE process execution; OpenEra CLI process startup; Vulkan device enumeration; a real Vulkan workload; D3D12/VKD3D-Proton feature qualification; GameCore API/runtime; physical RK3588/MI50 qualification; lawful title input and title behavior. No gate implies the next.
 
 
 ## 2026-12-21 — synchronized integration baseline and next gates
@@ -249,3 +264,7 @@ Ordered next steps:
 2. Diagnose FEX guest-root mapping by comparing direct guest paths, the physical RootFS path and the prefix Z: symlink's resolved host path. Add a minimal deterministic FEX path-resolution regression before changing Wine lookup policy. Preserve the direct package-file checks and require the real `cmd.exe /c ver` Windows banner before proceeding to OpenEra CLI help.
 3. After the MI50 PR #23 exact-head standard CI passes, open a focused VexRock shared-core pin update from `d3c9f9a9...` to the reviewed immutable MI50 candidate. Re-run platform-core, kernel and image-customizer gates.
 4. Keep full Armbian image build, physical boot, PCIe/BAR, AMDGPU/KFD, Vulkan, HIP, Proton/VKD3D-Proton and application-specific validation distinct. No hardware/game compatibility claim is earned by the current software CI.
+
+## 2026-12-21 — OpenEra CLI staging
+
+The remaining PR #20 failure was OpenEra staged under guest `/tmp`, which FEXBash maps to the host. Staging now uses the extracted RootFS `/opt/vexrock-openera`, entered by its host path (FEX resolves the guest `/opt` path for lookups but not `chdir`), with a pre-Wine probe of the same operations and the PE smoke's `Z:` mapping (see PROGRESS). The OpenEra build for this path also links the release DLL runtime. Exact-head runs at `9fb80084` passed through `OPENERA_CLI_HELP=passed`. Next: integrate PR #20 into PR #19 and rerun aggregate CI.

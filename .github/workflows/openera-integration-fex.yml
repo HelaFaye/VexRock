@@ -1,0 +1,163 @@
+name: OpenEra combined candidate FEX and Wine smoke
+
+on:
+  pull_request:
+    branches: [integration/all-open-prs-20261219]
+    paths:
+      - ".github/workflows/openera-integration-fex.yml"
+      - "docs/GTA-VI-FEASIBILITY.md"
+      - "docs/PLAN.md"
+      - "docs/PROGRESS.md"
+      - "scripts/vexrock-windows-pe-smoke.sh"
+      - "scripts/vexrock-openera-cli-smoke.sh"
+      - "scripts/vexrock-pe-imports.py"
+      - "scripts/vexrock-install-guest-wine.sh"
+      - "scripts/vexrock-setup-fex-rootfs.sh"
+      - "scripts/vexrock-fex-guest-chroot.sh"
+      - "scripts/vexrock-customize-image.sh"
+      - "tests/test-vexrock-windows-pe-smoke.sh"
+      - "tests/test-vexrock-openera-cli-smoke.sh"
+      - "tests/test-vexrock-pe-imports.sh"
+      - "tests/test-vexrock-install-guest-wine.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep this focused downstream experiment independent from the general VexRock
+# CI and the individual OpenEra instruction-candidate jobs.
+concurrency:
+  group: openera-integration-fex-${{ github.event.pull_request.head.sha || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  windows-build:
+    name: Build and test combined OpenEra candidate (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out VexRock harness
+        uses: actions/checkout@v7
+
+      - name: Check out exact OpenEra integration candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: e8bfac353779d4bb6e95e1916d9599f379332912
+          path: OpenEra
+
+      - name: Build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $compiler = 'cl'
+          & $compiler --version 2>&1 | Select-Object -First 1
+          # Debug code with the release DLL runtime: a /MDd build imports ucrtbased.dll and
+          # vcruntime140d.dll, which are not redistributable and are not provided by Wine.
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_COMPILER=$compiler" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'build/src/App/openera.exe')) {
+              Write-Error 'OpenEra executable was not produced by the build.'
+              exit 1
+          }
+          if (-not (Test-Path 'build/src/App/OpenEraTlsSlot.dll')) {
+              Write-Error 'OpenEra TLS helper was not produced by the build.'
+              exit 1
+          }
+          ctest --test-dir build --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload combined OpenEra Windows x64 app
+        uses: actions/upload-artifact@v4
+        with:
+          name: openera-integrated-windows-x64
+          path: OpenEra/build/src/App/
+          if-no-files-found: error
+          retention-days: 2
+
+  arm64-fex-wine:
+    name: Run Wine PE and OpenEra CLI under FEX (native ARM64)
+    needs: windows-build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - name: Check out VexRock harness
+        uses: actions/checkout@v7
+
+      - name: Download exact OpenEra Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: openera-integrated-windows-x64
+          path: openera-dist
+
+      - name: Make FEX guest helpers executable
+        run: |
+          chmod 0755 scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-guest-chroot.sh
+
+      - name: Install pinned FEX host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes software-properties-common squashfs-tools patchelf binutils util-linux
+          sudo add-apt-repository --yes ppa:fex-emu/fex
+          sudo apt-get update
+          apt-cache policy fex-emu-armv8.0 fex-emu-wine
+          FEX_VERSION='2612.1-1~n'
+          sudo apt-get install --yes "fex-emu-armv8.0=$FEX_VERSION" "fex-emu-wine=$FEX_VERSION"
+          command -v FEX
+          command -v FEXBash
+          command -v FEXServer
+          command -v FEXRootFSFetcher
+
+      - name: Provision the pinned Ubuntu 24.04 x86-64 guest
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-setup-fex-rootfs.sh
+
+      - name: Execute an x86-64 Linux command under FEX
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-fex-smoke.sh
+
+      - name: Install pinned x86-64 Wine inside the guest
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+          VEXROCK_FEX_CHROOT: ${{ github.workspace }}/scripts/vexrock-fex-guest-chroot.sh
+        run: bash scripts/vexrock-install-guest-wine.sh
+
+      - name: Verify Wine startup and Windows PE execution
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: |
+          bash scripts/vexrock-wine-smoke.sh
+          bash scripts/vexrock-windows-pe-smoke.sh
+
+      - name: Stage the exact OpenEra build in the guest
+        run: |
+          guest_root="$(bash scripts/vexrock-setup-fex-rootfs.sh --path)"
+          test -x "$guest_root/usr/lib/wine/wine64" || {
+            echo 'Pinned Wine loader is missing from the guest.' >&2
+            exit 1
+          }
+          for wrapper in wine-stable wineboot-stable wineserver-stable; do
+            test -x "$guest_root/usr/bin/$wrapper" || {
+              echo "Packaged Wine wrapper is missing from the guest: $wrapper" >&2
+              exit 1
+            }
+          done
+          test -f openera-dist/openera.exe
+          find openera-dist -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
+            | xargs -0 python3 scripts/vexrock-pe-imports.py --forbid-debug-crt
+          install -d "$guest_root/opt/vexrock-openera"
+          cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
+
+      - name: Launch only OpenEra CLI help under Wine + FEX
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-openera-cli-smoke.sh
