@@ -145,6 +145,7 @@ printf 'WINE_PACKAGE_I386_KERNEL32=%s\n' "$wine32_kernel32"
 printf 'WINE_PREFIX=%s\n' "$wine_prefix"
 printf 'WINE_PREFIX_Z_LINK=%s\n' "$(readlink "$wine_prefix/dosdevices/z:" || true)"
 printf 'WINE_PREFIX_Z_DRIVE=%s\n' "$(readlink -f "$wine_prefix/dosdevices/z:" || true)"
+printf 'FEX_ROOTFS_HOST_PATH=%s\n' "$guest_root"
 printf 'WINE_PREFIX_Z_X64_FILE=%s\n' "$(readlink -m "$wine_prefix/dosdevices/z:/usr/lib/x86_64-linux-gnu/wine/x86_64-windows/kernel32.dll")"
 printf 'WINE_PREFIX_Z_I386_FILE=%s\n' "$(readlink -m "$wine_prefix/dosdevices/z:/usr/lib/i386-linux-gnu/wine/i386-windows/kernel32.dll")"
 ls -ld "$wine_prefix" "$wine_prefix/dosdevices" "$wine_prefix/dosdevices/z:" \
