@@ -835,3 +835,23 @@ prints the resolved paths and retains the failing lookup trace. The embedded
 image-customizer copy and shell fixture are synchronized. This is still a
 hypothesis until Wine executes the Windows `cmd.exe` PE and emits the version
 banner.
+
+
+## 2026-12-21 — VexRock aggregate candidate synchronized
+
+VexRock PR #19 branch `integration/all-open-prs-20261219` was forward-synchronized with current `main` by a two-parent merge commit:
+
+- Previous candidate first parent: `d50b746f0f72e22b01e22a076a564651a3152701`.
+- Current `main` second parent: `3d64e6d2a0a2bb4d24b66dc9644a04524862f511`.
+- New candidate head: `247763bca14b9fca64377f96d7e88a60d102a67c` (374 ahead, zero behind current main).
+- The shared `mi50-arm` gitlink remains unchanged at `d3c9f9a9ef7ceccf6d2a4fccdd26c2fc3874a052`. The current MI50 candidate `4f5fdf89...` is two commits ahead of that pin and the reviewed range is limited to release-readiness documentation; update the pin only after the exact-head MI50 CI completes and through a focused VexRock pin-update change.
+
+Exact-head checks:
+- Pinned Armbian build profile [#50765935440](https://github.com/HelaFaye/VexRock/actions/runs/50765935440): passed.
+- Read-only DDR audit [#50765935490](https://github.com/HelaFaye/VexRock/actions/runs/50765935490): passed.
+- Pinned AMDGPU kernel build [#50765935425](https://github.com/HelaFaye/VexRock/actions/runs/50765935425): in progress at this update.
+- Aggregate CI [#50765935459](https://github.com/HelaFaye/VexRock/actions/runs/50765935459): in progress at this update.
+
+VexRock PR #20's FEX/Wine validation branch was also forward-synchronized with the new PR #19 base. Its new head is `e19e1a23addbb816910de64938065973365b88b5`, comparing 42 ahead and zero behind base `247763bca14b9fca64377f96d7e88a60d102a67c`. This synchronization changed repository guidance only; it did not change the smoke implementation. The preceding source-equivalent focused run [#50528066415](https://github.com/HelaFaye/VexRock/actions/runs/50528066415) passed Windows build/CTest, FEX provisioning and Wine package/version checks, then failed its Z: path preflight before Wine prefix initialization. Both `kernel32.dll` package files were readable directly but not through `dosdevices/z:`; the Windows `cmd.exe` PE and OpenEra CLI were skipped.
+
+No full VexRock image or physical Orange Pi/MI50 qualification is claimed. The read-only DDR audit does not validate DRAM integrity or RowHammer mitigation.
