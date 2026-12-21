@@ -236,3 +236,16 @@ A release must not be described as MI50-supported until the exact target has pas
 - [ ] Rerun the real ARM64 FEX/Wine Windows-PE smoke after package-derived amd64/i386 Wine builtin roots are exported through `WINEDLLPATH`.
 - [ ] Only after the Windows-PE smoke passes, rerun OpenEra CLI `--help` under FEX + Wine. This still proves process startup only.
 - [ ] Keep MI50 physical hardware, Vulkan/D3D12/VKD3D-Proton, authorized GameCore title input, and GTA VI compatibility as independent unqualified gates.
+
+
+## 2026-12-21 — synchronized integration baseline and next gates
+
+The aggregate PR #19 now includes current VexRock `main` at `3d64e6d2a0a2bb4d24b66dc9644a04524862f511` as its second merge parent. Candidate head: `247763bca14b9fca64377f96d7e88a60d102a67c`; compare status: 374 ahead / 0 behind. Production `main` remains unchanged.
+
+The focused FEX/Wine PR #20 was also forward-synchronized with PR #19. Its exact head is `e19e1a23addbb816910de64938065973365b88b5`, 42 ahead / 0 behind its current base. This sync did not change the PE helper. The latest source-equivalent test failed before Wine prefix initialization because `dosdevices/z:` could not read the package DLLs even though the direct package paths worked. Do not count this as a Windows PE launch.
+
+Ordered next steps:
+1. Finish and inspect exact-head VexRock aggregate CI [#50765935459](https://github.com/HelaFaye/VexRock/actions/runs/50765935459), pinned kernel build [#50765935425](https://github.com/HelaFaye/VexRock/actions/runs/50765935425), and DDR audit [#50765935490](https://github.com/HelaFaye/VexRock/actions/runs/50765935490).
+2. Diagnose FEX guest-root mapping by comparing direct guest paths, the physical RootFS path and the prefix Z: symlink's resolved host path. Add a minimal deterministic FEX path-resolution regression before changing Wine lookup policy. Preserve the direct package-file checks and require the real `cmd.exe /c ver` Windows banner before proceeding to OpenEra CLI help.
+3. After the MI50 PR #23 exact-head standard CI passes, open a focused VexRock shared-core pin update from `d3c9f9a9...` to the reviewed immutable MI50 candidate. Re-run platform-core, kernel and image-customizer gates.
+4. Keep full Armbian image build, physical boot, PCIe/BAR, AMDGPU/KFD, Vulkan, HIP, Proton/VKD3D-Proton and application-specific validation distinct. No hardware/game compatibility claim is earned by the current software CI.
