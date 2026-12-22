@@ -41,12 +41,15 @@ export PATH="$TMP/bin:$PATH"
 make_archive() {
   local output=$1 commit=$2
   python3 - "$output" "$commit" <<'PY'
+import hashlib
 import io
 import json
 import sys
 import tarfile
 
 output, commit = sys.argv[1:]
+license_path = "usr/share/doc/vexrock-fex/licenses/LICENSE"
+license_data = b"MIT License\\nSynthetic test-only notice\\n"
 manifest = {
     "schema": "vexrock-fex-install-v1",
     "repository": "HelaFaye/FEX",
@@ -60,6 +63,7 @@ manifest = {
     "binfmt_registration": False,
     "experimental_memory_access_telemetry": "default-off; not enabled by this build",
     "submodules": [{"path": "External/example", "commit": "a" * 40}],
+    "license_files": [{"path": license_path, "sha256": hashlib.sha256(license_data).hexdigest()}],
     "source_date_epoch": 1,
 }
 files = {
@@ -73,6 +77,8 @@ directories = {
     "usr", "usr/bin", "usr/lib", "usr/lib/fex-emu",
     "usr/lib/fex-emu/HostThunks", "usr/share", "usr/share/fex-emu",
     "usr/share/fex-emu/GuestThunks", "usr/share/vexrock",
+    "usr/share/doc", "usr/share/doc/vexrock-fex",
+    "usr/share/doc/vexrock-fex/licenses",
 }
 with tarfile.open(output, "w:gz") as archive:
     for name in sorted(directories):
@@ -96,6 +102,8 @@ for tool in FEX FEXBash FEXServer FEXRootFSFetcher; do
 done
 [[ -s "$TMP/rootfs-install/usr/share/vexrock/fex-build-manifest.json" ]] \
   || fail "embedded FEX source manifest was not installed"
+[[ -s "$TMP/rootfs-install/usr/share/doc/vexrock-fex/licenses/LICENSE" ]] \
+  || fail "bundled FEX license text was not installed"
 grep -Fq "ldconfig -r $TMP/rootfs-install" "$VEXROCK_LDCONFIG_LOG" \
   || fail "target-rootfs linker cache was not refreshed"
 
