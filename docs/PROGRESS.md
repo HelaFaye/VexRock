@@ -58,6 +58,18 @@ These references are leads for further validation, not proof that the target com
 - GitHub-hosted runner specifications: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
 
 
+
+## 2026-12-21 — FEX source decision for future VexRock releases
+
+- The maintainer has directed that future VexRock versions use the maintained [HelaFaye/FEX](https://github.com/HelaFaye/FEX) fork as their FEX source, rather than upstream FEX-Emu/FEX or a rolling distribution package.
+- Updated `docs/PLAN.md` to make the fork source, immutable validated commit pin, build manifest, artifact hashes, and VexRock application smoke tests release requirements.
+- The current VexRock `main` baseline still has no FEX build/package integration and no image build entrypoint. This entry records a future release requirement; no current package source or image build was changed.
+- FEX fork `main` remains based on commit `6fa382e582db374b49bcc3b348fbb125d098c602`. Experimental fork-local telemetry work is in draft PR #1 and has not yet reported an AArch64 build/test run or guest-runtime qualification. Do not treat that PR head as a production package pin.
+- FEX's repository root license is MIT. The future package and notice/SBOM inventory must retain the FEX copyright/license text and account for its separately licensed dependencies and bundled assets.
+- FEX telemetry must remain opt-in and separately validated before VexRock enables it; the FEX, QEMU TCG, and native Windows telemetry backends are distinct.
+- No FEX source has been vendored, built, packaged, or qualified in VexRock at this stage.
+
+
 ## 2026-12-17 — VexRock licensing and source inventory
 
 The project name is VexRock; repository slug remains `OrangePi5P-Gaming-Armbian`. Added a scoped licensing policy and third-party source inventory on a documentation-only branch. Apache-2.0 is proposed only for original VexRock tooling/docs/tests after rights clearance. Open PR #1's AMDGPU scheduler patch is kernel-derived GPL-2.0-only; PR #2's hook/overlay is an Apache candidate; PR #3's DDR blob and extractor have separate Rockchip terms. The Armbian build, kernel and Radxa U-Boot pins are recorded in the inventory.
