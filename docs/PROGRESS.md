@@ -1,3 +1,15 @@
+## 2026-12-21 — Fork Actions enablement and FEX artifact gate
+
+- VexRock PR #19 source head assessed: `1636c60db9fdffe0de39b990160f75049d7719b7`. Exact-head general CI [#50940180682](https://github.com/HelaFaye/VexRock/actions/runs/50940180682) completed successfully: board metadata, workflow lint, and x86-64 plus ARM64 shell lint/script tests passed. This is hosted CI and does not qualify the physical Orange Pi/MI50.
+- FEX fork PR #1 remains at `f19b5a65f5fb1c7cf71db25a84b6749e0fefcffb`, matching VexRock's immutable source lock. Both `main` and the PR branch contain `.github/workflows/ccpp.yml`, but the Actions API reports zero runs and the workflow lookup returns 404. GitHub documents that workflows in fork repositories do not run until GitHub Actions is enabled in the fork's Actions tab. The connected API does not expose the fork's enablement setting, so the setting itself still requires owner-side verification. This is a fork-level enablement blocker, not evidence of a failing runner or build.
+- FEX currently has zero workflow artifacts. No native ARMv8.0 build, tests, install tree, artifact upload/download, or fork runtime has been verified. Do not change the immutable FEX source lock or add an alternate-source/PPA fallback.
+- VexRock CI's native ARM64 FEX + Wine integration job in run [#50940180682](https://github.com/HelaFaye/VexRock/actions/runs/50940180682) was skipped because the run event was `push`; that job is conditioned on `pull_request`. Its success is limited to static/fixture shell tests, not real fork-runtime execution.
+- mi50-arm PR #24 remains draft at `1364805cc4c8556bb7d13075ae323c8cb7992638`. Exact-head CI [#50938874857](https://github.com/HelaFaye/mi50-arm/actions/runs/50938874857) and gfx906 compile [#50938874784](https://github.com/HelaFaye/mi50-arm/actions/runs/50938874784) passed. The VexRock platform-core gitlink remains at the older revision until the generic payload API is reviewed and merged.
+- VexRock PR #19 is still draft and GitHub reports it non-mergeable. Compared with current `main` `1a6ed5b1bdf0fe2891fb4cc6f46a5b4c0701b0b3`, the branch is 476 commits ahead and 5 behind. The five incoming main changes are limited to `README.md`, `docs/LICENSING.md`, `docs/PLAN.md`, `docs/PROGRESS.md`, and `docs/THIRD_PARTY_INVENTORY.md`; reconcile them without rebasing or force-pushing, then rerun exact-head CI.
+- All three PRs remain draft. No complete VexRock image build, Windows PE execution, Proton/game compatibility, or Orange Pi 5 Plus + MI50 hardware qualification is claimed.
+
+---
+
 # Progress
 
 ## 2026-12-19 — latest exact branch and workflow status
