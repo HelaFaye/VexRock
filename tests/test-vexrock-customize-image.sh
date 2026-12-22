@@ -72,6 +72,7 @@ files = {
     "usr/bin/FEXServer": b"#!/bin/sh\nexit 0\n",
     "usr/bin/FEXRootFSFetcher": b"#!/bin/sh\nexit 0\n",
     "usr/share/vexrock/fex-build-manifest.json": (json.dumps(manifest, sort_keys=True) + "\n").encode(),
+    license_path: license_data,
 }
 directories = {
     "usr", "usr/bin", "usr/lib", "usr/lib/fex-emu",
