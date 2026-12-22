@@ -12,7 +12,7 @@ if [[ $# == 2 && $1 == --check ]]; then
 elif [[ $# == 2 && $1 == --legacy-build ]]; then
   mode=build
   framework=$2
-  [[ "\${VEXROCK_ALLOW_LEGACY_IMAGE_BUILD:-}" == 1 ]] || {
+  [[ "${VEXROCK_ALLOW_LEGACY_IMAGE_BUILD:-}" == 1 ]] || {
     printf 'ERROR: legacy standalone Armbian image builds are disabled. Use scripts/build-vexrock-image.sh for production; set VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1 only for an intentional legacy experiment.\n' >&2
     exit 1
   }
