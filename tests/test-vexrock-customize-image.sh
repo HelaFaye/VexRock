@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 HOOK="$ROOT/scripts/vexrock-customize-image.sh"
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-FEX_SOURCE_COMMIT="86dd4d9ccdc121b4e692aaa91f5a2f9c5c4549de"
+FEX_SOURCE_COMMIT="f19b5a65f5fb1c7cf71db25a84b6749e0fefcffb"
 
 TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
