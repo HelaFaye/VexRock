@@ -111,6 +111,30 @@ with tarfile.open(archive_path, "r:gz") as archive:
     if manifest_file is None:
         raise SystemExit("FEX install archive has no embedded build manifest.")
     manifest = json.load(manifest_file)
+    license_files = manifest.get("license_files")
+    if not isinstance(license_files, list) or not license_files:
+        raise SystemExit("FEX build manifest has no bundled license/notice inventory.")
+    license_paths = set()
+    member_by_name = {member.name: member for member in members}
+    import hashlib
+    for item in license_files:
+        if not isinstance(item, dict):
+            raise SystemExit(f"Invalid FEX license inventory entry: {item!r}")
+        license_path = item.get("path")
+        digest = item.get("sha256")
+        if not isinstance(license_path, str) or not license_path.startswith("usr/share/doc/vexrock-fex/licenses/"):
+            raise SystemExit(f"FEX license path is outside its notice directory: {item!r}")
+        if license_path in license_paths or not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+            raise SystemExit(f"Invalid or duplicate FEX license inventory entry: {item!r}")
+        license_paths.add(license_path)
+        member = member_by_name.get(license_path)
+        if member is None or not member.isfile():
+            raise SystemExit(f"FEX license text is missing from the install archive: {license_path}")
+        source = archive.extractfile(member)
+        if source is None:
+            raise SystemExit(f"Could not read FEX license text: {license_path}")
+        if hashlib.sha256(source.read()).hexdigest() != digest:
+            raise SystemExit(f"FEX license text hash mismatch: {license_path}")
 for key, value in expected.items():
     if manifest.get(key) != value:
         raise SystemExit(f"FEX build manifest mismatch for {key}: {manifest.get(key)!r} != {value!r}")
@@ -127,29 +151,6 @@ for item in submodules:
         or any(char not in "0123456789abcdef" for char in item["commit"])
     ):
         raise SystemExit(f"Invalid FEX submodule provenance entry: {item!r}")
-license_files = manifest.get("license_files")
-if not isinstance(license_files, list) or not license_files:
-    raise SystemExit("FEX build manifest has no bundled license/notice inventory.")
-license_paths = set()
-for item in license_files:
-    if not isinstance(item, dict):
-        raise SystemExit(f"Invalid FEX license inventory entry: {item!r}")
-    path = item.get("path")
-    digest = item.get("sha256")
-    if not isinstance(path, str) or not path.startswith("usr/share/doc/vexrock-fex/licenses/"):
-        raise SystemExit(f"FEX license path is outside its notice directory: {item!r}")
-    if path in license_paths or not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
-        raise SystemExit(f"Invalid or duplicate FEX license inventory entry: {item!r}")
-    license_paths.add(path)
-    member = archive.getmember(path) if path in archive.getnames() else None
-    if member is None or not member.isfile():
-        raise SystemExit(f"FEX license text is missing from the install archive: {path}")
-    source = archive.extractfile(member)
-    if source is None:
-        raise SystemExit(f"Could not read FEX license text: {path}")
-    import hashlib
-    if hashlib.sha256(source.read()).hexdigest() != digest:
-        raise SystemExit(f"FEX license text hash mismatch: {path}")
 print(f"Validated HelaFaye/FEX {expected_commit}, ARMv8.0-A+CRC artifact and bundled notices.")
 PY
 
