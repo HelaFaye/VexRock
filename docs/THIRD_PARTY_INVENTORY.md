@@ -1,8 +1,8 @@
 # VexRock third-party source and license inventory
 
-**Review date:** 2026-12-17  
-**Reviewed default branch:** `main@0ddfa3ca3558ac006c2c2a9469d511d3b3ec1e6b`  
-**Project name:** VexRock (repository slug remains `OrangePi5P-Gaming-Armbian`)  
+**Review date:** 2026-12-21  
+**Reviewed default branch:** historical `main@0ddfa3ca3558ac006c2c2a9469d511d3b3ec1e6b`; the current candidate is the VexRock integration PR branch  
+**Project name:** VexRock (canonical repository slug `VexRock`; old slug appears only in pre-rename records)  
 **Purpose:** source/provenance ledger; not a complete image SBOM or distribution notice bundle.
 
 ## Armbian build baseline (open PR #10)
@@ -21,6 +21,15 @@ The new patch `userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-
 ## Shared platform core
 
 VexRock consumes [HelaFaye/mi50-arm](https://github.com/HelaFaye/mi50-arm) as the shared RK3588/MI50 core. VexRock owns the distro-specific Orange Pi 5 Plus image, boot-chain choices and overlays. Do not duplicate or relicense the shared core. Refer to the MI50 repository's `CREDITS.md` and `docs/PATCH-PROVENANCE.md` for its detailed Linux, Armbian, ROCm and community-source ledger.
+
+## FEX ARM64 host runtime (candidate integration PR #19)
+
+| Component | Repository / immutable revision | License treatment | Distribution handling |
+|---|---|---|---|
+| FEX host runtime | [HelaFaye/FEX](https://github.com/HelaFaye/FEX) commit `81438d6cefa5e599e83d76301cd12a9f982a6375` | Main FEX repository `LICENSE` is MIT. The runtime also consumes pinned submodules with their own license terms; do not flatten them into a single MIT/Apache claim. | Build only on the FEX fork's native ARMv8.0 CI. VexRock fetches the artifact by exact source SHA, checks its SHA-256 and build manifest, and installs its ARM64 `/usr` tree. No upstream FEX PPA or upstream package fallback is allowed. |
+| FEX build submodules and notices | Recursive submodule revisions recorded by the FEX artifact manifest | Each dependency keeps its own license and copyright notices. | The build artifact copies tracked `LICENSE`, `COPYING`, `NOTICE`, and `COPYRIGHT` files from the main checkout and initialized submodules into `/usr/share/doc/vexrock-fex/licenses/`; each file path and SHA-256 is included in `fex-build-manifest.json`. |
+
+The FEX artifact workflow is part of a draft fork PR and has not yet produced a verified artifact at this review point. The checked-in VexRock source lock is a provenance target, not proof that the binary build has passed. The new generic payload staging API is in draft [mi50-arm PR #24](https://github.com/HelaFaye/mi50-arm/pull/24); the existing VexRock core pin does not yet include that API, and the image wrapper blocks rather than falling back to an upstream package.
 
 ## Rockchip DDR inputs (open PR #8)
 
