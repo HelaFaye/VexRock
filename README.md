@@ -28,6 +28,7 @@ See [the technical audit](docs/TECHNICAL-AUDIT.md), [the plan](docs/PLAN.md), an
 - A PCIe x4 electrical link is not proof that the host can allocate every BAR/resource the MI50 requires.
 - The MI50 is a server accelerator; external power and cooling must be engineered independently of the SBC.
 - ROCm support on ARM64 must not be inferred from AMDGPU driver compilation or PCIe enumeration.
+- Future VexRock releases that package FEX must build it from the maintained [HelaFaye/FEX](https://github.com/HelaFaye/FEX) fork at an immutable, validated commit. The current repository does not yet contain FEX packaging or an image build entrypoint; see [the implementation plan](docs/PLAN.md).
 - VBIOS flashing and proprietary/copyrighted game payload provisioning are explicitly outside the automated image build.
 - CI, cross-compilation, and emulation are not substitutes for testing on the actual Orange Pi 5 Plus and exact MI50 card.
 
