@@ -20,7 +20,7 @@ source "$LOCK"
 [[ "$FEX_ARCHIVE_NAME" == fex-install-arm64-armv8.0.tar.gz ]] || fail "unexpected FEX install archive name."
 [[ "$FEX_MANIFEST_NAME" == fex-build-manifest.json ]] || fail "unexpected FEX manifest name."
 
-OUTPUT_DIR=\${VEXROCK_FEX_ARTIFACT_DIR:-}
+OUTPUT_DIR=${VEXROCK_FEX_ARTIFACT_DIR:-}
 while (($#)); do
   case "$1" in
     --output-dir)
@@ -54,7 +54,7 @@ for command_name in curl python3 sha256sum; do
   command -v "$command_name" >/dev/null 2>&1 || fail "missing required host tool: $command_name"
 done
 
-TMP=$(mktemp -d "\${TMPDIR:-/tmp}/vexrock-fex.XXXXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/vexrock-fex.XXXXXXXX")
 cleanup() { rm -rf -- "$TMP"; }
 trap cleanup EXIT
 
@@ -64,11 +64,11 @@ curl_api() {
     -H 'Accept: application/vnd.github+json'
     -H 'X-GitHub-Api-Version: 2022-11-28'
   )
-  if [[ -n "\${GH_TOKEN:-}" ]]; then
+  if [[ -n "${GH_TOKEN:-}" ]]; then
     headers+=(-H "Authorization: Bearer $GH_TOKEN")
   fi
   curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
-    --connect-timeout 30 "\${headers[@]}" --output "$output" "$url" \
+    --connect-timeout 30 "${headers[@]}" --output "$output" "$url" \
     || fail "GitHub API request failed: $url"
 }
 
