@@ -235,6 +235,10 @@ with tarfile.open(archive_path, "r:gz") as archive:
         raise SystemExit("FEX install archive is empty.")
     for member in members:
         path = PurePosixPath(member.name)
+        if member.name == "usr":
+            if not member.isdir():
+                raise SystemExit("FEX install archive root 'usr' must be a directory.")
+            continue
         if path.is_absolute() or ".." in path.parts or not member.name.startswith("usr/"):
             raise SystemExit(f"Unsafe FEX install archive path: {member.name}")
         if not (member.isdir() or member.isfile() or member.issym() or member.islnk()):
