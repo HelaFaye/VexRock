@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 HOOK="$ROOT/scripts/vexrock-customize-image.sh"
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-FEX_SOURCE_COMMIT="f19b5a65f5fb1c7cf71db25a84b6749e0fefcffb"
+# shellcheck source=userpatches/config/fex-source.lock
+source "$ROOT/userpatches/config/fex-source.lock"
+grep -Fqx "FEX_SOURCE_COMMIT=\"$FEX_SOURCE_COMMIT\"" "$HOOK" \
+  || fail "vexrock-customize-image.sh FEX_SOURCE_COMMIT does not match userpatches/config/fex-source.lock ($FEX_SOURCE_COMMIT)."
 
 TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT

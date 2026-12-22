@@ -166,7 +166,7 @@ SIDECAR="$EXTRACT/$FEX_ARCHIVE_NAME.sha256"
 MANIFEST="$EXTRACT/$FEX_MANIFEST_NAME"
 [[ -s "$ARCHIVE" && -s "$SIDECAR" && -s "$MANIFEST" ]] || fail "FEX artifact download is incomplete."
 
-python3 - "$ARCHIVE" "$SIDECAR" "$MANIFEST" "$FEX_SOURCE_COMMIT" "$FEX_REPOSITORY" <<'PY'
+VERIFIED_SHA=$(python3 - "$ARCHIVE" "$SIDECAR" "$MANIFEST" "$FEX_SOURCE_COMMIT" "$FEX_REPOSITORY" <<'PY'
 import hashlib
 import json
 import sys
@@ -291,8 +291,10 @@ if embedded_manifest != external:
     raise SystemExit("External FEX build manifest differs from the manifest embedded in the install archive.")
 print(digest)
 PY
+) || fail "the FEX artifact archive, checksum sidecar or build manifest failed verification."
 
 ACTUAL_SHA=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+[[ "$VERIFIED_SHA" == "$ACTUAL_SHA" ]] || fail "verified FEX archive digest does not match the archive on disk."
 DEST="$OUTPUT_DIR/$FEX_ARCHIVE_NAME"
 if [[ -e "$DEST" || -L "$DEST" ]]; then
   [[ -f "$DEST" && ! -L "$DEST" ]] || fail "existing artifact destination is not a regular file: $DEST"
