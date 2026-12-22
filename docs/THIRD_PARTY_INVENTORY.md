@@ -22,6 +22,16 @@ The new patch `userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-
 
 VexRock consumes [HelaFaye/mi50-arm](https://github.com/HelaFaye/mi50-arm) as the shared RK3588/MI50 core. VexRock owns the distro-specific Orange Pi 5 Plus image, boot-chain choices and overlays. Do not duplicate or relicense the shared core. Refer to the MI50 repository's `CREDITS.md` and `docs/PATCH-PROVENANCE.md` for its detailed Linux, Armbian, ROCm and community-source ledger.
 
+## FEX emulator dependency (future VexRock releases)
+
+| Component | Source | Pin status | License treatment |
+|---|---|---|---|
+| FEX x86-on-ARM64 emulator | [HelaFaye/FEX](https://github.com/HelaFaye/FEX) | **Not yet pinned for VexRock.** Select an immutable fork commit only after its AArch64 build/tests and VexRock guest smoke tests pass. | Repository root `LICENSE` at fork baseline `6fa382e582db374b49bcc3b348fbb125d098c602` is MIT (Git blob `cdb4f90b34cd30c0e0fd88108481c1fe61f66e57`). Preserve the copyright and permission notice. Audit bundled dependencies, firmware, and package payloads separately. |
+
+**Source policy:** future VexRock FEX packages must be built from `HelaFaye/FEX`, not sourced from upstream `FEX-Emu/FEX`, a rolling PPA, or an unpinned distribution package. Fork-local AI-assisted changes remain in the maintained fork and are not submitted upstream. Until a fork revision is validated, do not describe it as a VexRock release dependency or use an experimental PR head as a production pin.
+
+The FEX telemetry changes are experimental and default-off. Do not enable them in a VexRock release until FEX's AArch64 build/tests, guest-level semantic/fault checks, and workload-specific performance measurements have been recorded. FEX JIT telemetry, QEMU TCG instrumentation, and native Windows ETW/PEBS/IBS are distinct backends and must retain separate coverage and precision labels.
+
 ## Rockchip DDR inputs (open PR #8)
 
 | Material | Exact pin | License / restriction | Handling |
