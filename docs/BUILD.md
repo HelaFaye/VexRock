@@ -1,6 +1,6 @@
-# Pinned Armbian build baseline
+# Legacy standalone Armbian build baseline
 
-**State:** the source pins, desktop profile, and guarded build entrypoint are committed. No image has been built from this recipe yet.
+**State:** legacy/manual experiment only. This is not the production VexRock image path and must not be used to assemble a production image. The supported production entry point is `scripts/build-vexrock-image.sh`, which consumes the pinned `mi50-arm` shared platform core. No production VexRock image has been built from the current candidate.
 
 ## Selected target
 
@@ -21,23 +21,28 @@ Armbian's current Orange Pi 5 Plus catalog lists Ubuntu 26.04 KDE Plasma images 
 
 The framework commit sets the Orange Pi 5 Plus vendor profile to the Linux RK35xx family, kernel branch `rk-6.1-rkr7.2`, and Radxa U-Boot branch `next-dev-v2024.10`. The project lock replaces those moving branch names with immutable commit references. The override is deliberately located at `userpatches/config/sources/families/rk35xx.conf`, because the vendor board configuration sets `LINUXFAMILY=rk35xx`.
 
-## Required framework checkout
+## Legacy/manual-only framework checkout
 
 Use an existing Armbian build-framework checkout at the exact locked revision. The wrapper does not clone, fetch, pull, checkout, reset, or otherwise change that checkout. It refuses an unexpected remote, revision, board definition, or any tracked/untracked working-tree changes. Prepare a separate clean checkout if your existing framework tree contains local work.
 
-Run a non-building preflight first:
+Run only the read-only preflight with:
 
 ```bash
 scripts/build-image.sh --check /path/to/armbian/build
 ```
 
-Start the image build only after the preflight succeeds:
+An actual legacy build is disabled by default and requires an explicit two-part opt-in. It invokes a separate `orange-pi-gaming` Armbian profile and bypasses the shared-core image builder, so it is not suitable for production VexRock images:
 
 ```bash
-scripts/build-image.sh /path/to/armbian/build
+VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1 scripts/build-image.sh --legacy-build /path/to/armbian/build
 ```
 
-The wrapper passes this repository's `userpatches/` directory through Armbian's `USERPATCHES_PATH` setting and invokes the `orange-pi-gaming` configuration. Armbian image output is written under the framework checkout's `output/images/` directory.
+The script refuses to build without both `--legacy-build` and
+`VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1`. Use
+`bash scripts/build-vexrock-image.sh all --check-only` followed by
+`bash scripts/build-vexrock-image.sh all` for the production shared-core
+image. The production wrapper delegates kernel/AMDGPU/KFD/firmware/ROCm work
+to the immutable `platform/mi50-arm` pin; the legacy script does not.
 
 ## What is and is not pinned
 
@@ -73,7 +78,7 @@ scripts/validate-amdgpu-kernel-config.sh /path/to/kernel-build/.config
 
 The validator checks that AMDGPU is built-in or modular, HSA/KFD and AMDGPU userptr are enabled, and the PCIe/MSI/AER, RK3588 host-controller, ARM SMMU, and compressed firmware-loader prerequisites survive Kconfig resolution. Fixture tests prove the hook's board/branch scoping and the validator's positive/negative behavior.
 
-The separate [pinned AMDGPU kernel-build workflow](../.github/workflows/kernel-config.yml) checks out the exact framework and kernel commits from the source lock, starts from Armbian's `linux-rk35xx-vendor.config`, applies the same requested options, runs `make ARCH=arm64 olddefconfig`, validates the resolved result, and then cross-builds `Image` and `modules` with the ARM64 GNU toolchain. It asserts that both `arch/arm64/boot/Image` and `drivers/gpu/drm/amd/amdgpu/amdgpu.ko` are produced. This is actual source/configuration and compile evidence on the pinned tree, but it is **not** a full Armbian image build, firmware-load test, driver-binding test, or GPU-execution test.
+The separate [legacy experimental AMDGPU kernel-build workflow](../.github/workflows/kernel-config.yml) is manual-only. It compiles the older VexRock-local RK35xx source/configuration pin for historical comparison; it is not used by the production shared-core image wrapper and does not qualify the `mi50-arm` kernel. The production kernel source/configuration and build evidence are owned by the pinned `mi50-arm` dependency.
 
 The initial hook does not enable HSA SVM/DEVICE_PRIVATE, change PCI resource-reallocation policy, add boot arguments, install ROCm/HIP userspace, or alter GPU VBIOS/power settings. Although the AMD firmware package is now selected, a real image build must confirm the expected files are present and the pinned driver actually loads them. These remaining items require separate evidence and changes. In particular, confirm the exact board's BAR assignment and SMMU/DMA behavior before attempting global PCIe or IOMMU workarounds.
 
