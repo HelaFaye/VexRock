@@ -19,7 +19,7 @@ log() {
   printf '[vexrock] %s\n' "$*"
 }
 
-FEX_SOURCE_COMMIT="e289f9f1ae20b09bcaac418b4cfd34f0f82b8980"
+FEX_SOURCE_COMMIT="86dd4d9ccdc121b4e692aaa91f5a2f9c5c4549de"
 FEX_RUNTIME_ARCHIVE_NAME="mi50-downstream-payload-vexrock-fex-runtime.tar.gz"
 READELF=${VEXROCK_READELF:-readelf}
 LDCONFIG=${VEXROCK_LDCONFIG:-ldconfig}
@@ -212,7 +212,7 @@ VEXROCK_HOST_ARCH=arm64
 VEXROCK_HOST_RELEASE=resolute
 VEXROCK_VULKAN_DIAGNOSTICS=installed
 VEXROCK_GAMEMODE=installed
-VEXROCK_FEX=installed-from-HelaFaye-FEX-e289f9f1ae20b09bcaac418b4cfd34f0f82b8980
+VEXROCK_FEX=installed-from-HelaFaye-FEX-86dd4d9ccdc121b4e692aaa91f5a2f9c5c4549de
 VEXROCK_FEX_CPU_BASELINE=armv8.0-a+crc
 VEXROCK_FEX_WINE_MODULES=not-installed-not-required-for-x86-64-guest-wine
 VEXROCK_FEX_ROOTFS=per-user-setup-required-writable-ubuntu-24.04-x86-64
