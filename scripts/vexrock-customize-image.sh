@@ -62,6 +62,7 @@ required = {
     "usr/share/fex-emu",
     "usr/lib/fex-emu/HostThunks",
     "usr/share/fex-emu/GuestThunks",
+    "usr/share/doc/vexrock-fex/licenses",
     "usr/share/vexrock/fex-build-manifest.json",
 }
 seen = set()
@@ -122,7 +123,30 @@ for item in submodules:
         or any(char not in "0123456789abcdef" for char in item["commit"])
     ):
         raise SystemExit(f"Invalid FEX submodule provenance entry: {item!r}")
-print(f"Validated HelaFaye/FEX {expected_commit}, ARMv8.0-A+CRC artifact.")
+license_files = manifest.get("license_files")
+if not isinstance(license_files, list) or not license_files:
+    raise SystemExit("FEX build manifest has no bundled license/notice inventory.")
+license_paths = set()
+for item in license_files:
+    if not isinstance(item, dict):
+        raise SystemExit(f"Invalid FEX license inventory entry: {item!r}")
+    path = item.get("path")
+    digest = item.get("sha256")
+    if not isinstance(path, str) or not path.startswith("usr/share/doc/vexrock-fex/licenses/"):
+        raise SystemExit(f"FEX license path is outside its notice directory: {item!r}")
+    if path in license_paths or not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise SystemExit(f"Invalid or duplicate FEX license inventory entry: {item!r}")
+    license_paths.add(path)
+    member = archive.getmember(path) if path in archive.getnames() else None
+    if member is None or not member.isfile():
+        raise SystemExit(f"FEX license text is missing from the install archive: {path}")
+    source = archive.extractfile(member)
+    if source is None:
+        raise SystemExit(f"Could not read FEX license text: {path}")
+    import hashlib
+    if hashlib.sha256(source.read()).hexdigest() != digest:
+        raise SystemExit(f"FEX license text hash mismatch: {path}")
+print(f"Validated HelaFaye/FEX {expected_commit}, ARMv8.0-A+CRC artifact and bundled notices.")
 PY
 
   tar -xzf "$archive" -C "$target_root" --no-same-owner
