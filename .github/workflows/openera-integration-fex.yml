@@ -109,6 +109,9 @@ jobs:
           sudo apt-get install --yes squashfs-tools patchelf binutils util-linux curl python3
 
       - name: Fetch the tested HelaFaye/FEX ARMv8.0 artifact
+        env:
+          # Needed only to download the public artifact zip.
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/fex-artifact"
           bash scripts/fetch-vexrock-fex-artifact.sh --output-dir "$RUNNER_TEMP/fex-artifact" \

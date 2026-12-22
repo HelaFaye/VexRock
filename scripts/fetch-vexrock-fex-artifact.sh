@@ -35,8 +35,9 @@ Usage: scripts/fetch-vexrock-fex-artifact.sh [--output-dir PATH]
 Find the successful pull_request Actions run for the exact SHA in
 userpatches/config/fex-source.lock, download its ARMv8.0 artifact, verify
 its archive checksum and embedded source/submodule manifest, and print the
-validated archive path. Public GitHub API access is used; GH_TOKEN is
-optional and only supplies an authenticated API quota when provided.
+validated archive path. Run and artifact lookup work anonymously; GitHub
+requires an authenticated token (GH_TOKEN) to download any Actions
+artifact zip, including from a public repository.
 USAGE
       exit 0
       ;;
@@ -123,8 +124,13 @@ PY
 
 ZIP="$TMP/fex-artifact.zip"
 log "Downloading $FEX_ARTIFACT_NAME from successful FEX workflow run $RUN_ID."
+[[ -n "${GH_TOKEN:-}" ]] \
+  || fail "GH_TOKEN is required: GitHub only serves Actions artifact zips to authenticated requests."
+# curl does not forward this Authorization header when GitHub redirects the
+# download to its pre-signed blob-storage URL on another host.
 curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
-  --connect-timeout 30 "$API/actions/artifacts/$ARTIFACT_ID/zip" --output "$ZIP" \
+  --connect-timeout 30 -H "Authorization: Bearer $GH_TOKEN" \
+  "$API/actions/artifacts/$ARTIFACT_ID/zip" --output "$ZIP" \
   || fail "could not download the public FEX Actions artifact $ARTIFACT_ID."
 
 EXTRACT="$TMP/extracted"
