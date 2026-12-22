@@ -33,6 +33,8 @@
 - [ ] Validate the RK3588 iGPU desktop path without the MI50.
 - [ ] Validate MI50 display output only if the exact flashed VBIOS and board wiring support it.
 - [ ] Test Gamescope, xemu, FEX, and any Proton/Wine path individually; record architecture/thunk requirements and limitations.
+- [ ] For every future VexRock release that packages FEX, build it from the maintained [HelaFaye/FEX](https://github.com/HelaFaye/FEX) fork, not an upstream FEX-Emu/FEX package, rolling PPA, or unpinned distro source. Pin an immutable fork commit only after it passes the FEX project's AArch64 build/tests and VexRock's guest smoke tests; record the commit, submodule/source pins, build options, toolchain, package version, and artifact hashes. Keep fork-local changes in HelaFaye/FEX; do not submit them upstream.
+- [ ] Keep FEX's experimental guest-memory telemetry opt-in and separately qualified before enabling it in a VexRock release. It is not a replacement for QEMU TCG or native Windows telemetry and must not be treated as a performance-qualified default.
 - [ ] Remove unsupported or stale package sources and avoid unpinned installer scripts.
 - [ ] Keep user-owned BIOS/ROM/ISO provisioning separate from the image build.
 
@@ -48,6 +50,8 @@
 ## Release criteria
 
 A release must not be described as MI50-supported until the exact target has passed PCIe enumeration/resource assignment, AMDGPU binding, Vulkan workload, and (if claimed) KFD/HIP compute execution. Gaming/emulation claims require application-specific tests. Any CI or emulation evidence must be labelled as such.
+
+For any release containing FEX, the package must be built from an immutable, validated commit in `HelaFaye/FEX`. Do not silently fall back to upstream FEX-Emu/FEX packages or rolling distribution packages. The chosen fork revision must pass its own AArch64 build/tests plus VexRock's application smoke tests; an open or unvalidated telemetry PR is not a production pin.
 
 
 ## Licensing and provenance
