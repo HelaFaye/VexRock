@@ -1,3 +1,20 @@
+## 2026-12-22 — FEX artifact built on GitHub-hosted ARM64; VexRock re-pinned
+
+- FEX PR #1's `Build + Test` jobs had been queued for hours: `ccpp.yml` ran only on self-hosted `ARMv8.0`/`ARMv8.2`/`ARMv9.0` runners, and the fork has none. So the exact-commit artifact for `0d9dd58cfb594027cd74e14ad5a3a7bce73f6f66` could never exist, and VexRock's OpenEra FEX + Wine job failed at artifact fetch, as designed.
+- Fork-local FEX changes on PR #1:
+  - The self-hosted matrix now runs only when the repository variable `FEX_SELF_HOSTED_RUNNERS` is `true`.
+  - A new `vexrock_armv8_0_artifact` job runs on GitHub-hosted `ubuntu-24.04-arm`. `TUNE_ARCH=generic` makes CMake pass `-march=armv8-a+crc`, so the ARMv8.0 baseline comes from compiler flags, not the runner CPU.
+  - Fork main's deletions were merged into the branch, keeping the fork-local `AGENTS.md` and `CONTRIBUTING.md`.
+  - The fork's telemetry code was fixed: register types in `MemoryOps.cpp`, an integer narrowing in `TelemetryAccess.cpp`, and the API-test link.
+  - The `FutexSpin-Timed` tests now measure the wait's own `CNTVCT_EL0` timebase. `CLOCK_MONOTONIC` measured a full 250 ms timeout as 249,997,341 ns on the hosted VM.
+  - `CMAKE_INSTALL_LIBDIR=lib` keeps host thunks at `/usr/lib/fex-emu/HostThunks`.
+- FEX run [#50996432630](https://github.com/HelaFaye/FEX/actions/runs/50996432630) on `6ef390c4948a4ecc616bf3dd8a35b85de4bb9216` (`pull_request`, `ccpp.yml`) passed:
+  - the build with thunks;
+  - tests that need no self-hosted RootFS: `api_tests`, `fexcore_apitests`, `emitter_tests`, `thunkgen_tests` and `asm_tests`;
+  - packaging, uploading `fex-arm64-armv8.0-6ef390c4948a4ecc616bf3dd8a35b85de4bb9216`.
+  - **Not run:** gcc target, FEX Linux, POSIX, gVisor and struct-verifier tests, which need the self-hosted RootFS. The artifact manifest records `build_runner`, `build_host_cpu`, `tests_run` and `tests_not_run`.
+- `userpatches/config/fex-source.lock`, `docs/LICENSING.md` and `docs/THIRD_PARTY_INVENTORY.md` now target `6ef390c4948a4ecc616bf3dd8a35b85de4bb9216`. The VexRock OpenEra FEX + Wine job on the new head is the gate for the fetch, verification and runtime of this artifact. No FEX runtime result on this artifact is claimed until that job passes.
+
 ## 2026-12-21 — current FEX fork build and VexRock integration status
 
 - VexRock PR #19 remains draft and GitHub reports `mergeable=true`. It includes current `main` `1a6ed5b1bdf0fe2891fb4cc6f46a5b4c0701b0b3` through two-parent merge commit `a06f08d7bb862e812f4a28f05028563319fe74b4`; compare reports 479 ahead / 0 behind. The VexRock source/script behavior remains unchanged from tested code head `1636c60db9fdffe0de39b990160f75049d7719b7`; later commits update documentation and the immutable FEX source pin only. The current progress-document update is documentation-only.
@@ -894,7 +911,7 @@ Exact-head runs at `9fb800840447a8da5fd86ee0ad2efc968d93f788` passed: focused FE
 
 ## 2026-12-21 — fork-local FEX artifact migration
 
-The VexRock integration candidate now selects the ARM64 FEX host runtime only from the owned `HelaFaye/FEX` fork. The source lock is `userpatches/config/fex-source.lock`, currently pinned to `0d9dd58cfb594027cd74e14ad5a3a7bce73f6f66`. VexRock no longer installs `ppa:fex-emu/fex` or the upstream `fex-emu-armv8.0` / `fex-emu-wine` packages in its image customizer or native ARM64 test workflows.
+The VexRock integration candidate now selects the ARM64 FEX host runtime only from the owned `HelaFaye/FEX` fork. The source lock is `userpatches/config/fex-source.lock`, currently pinned to `6ef390c4948a4ecc616bf3dd8a35b85de4bb9216`. VexRock no longer installs `ppa:fex-emu/fex` or the upstream `fex-emu-armv8.0` / `fex-emu-wine` packages in its image customizer or native ARM64 test workflows.
 
 - The FEX fork's draft PR #1 [build workflow](https://github.com/HelaFaye/FEX/pull/1) now stages a generic `/usr` install tree only from the ARMv8.0 native build after its existing test steps. It records the exact source commit, recursive submodule SHAs, AArch64 baseline/tuning, thunk and binfmt settings, and default-off experimental memory telemetry. It also bundles tracked license/copyright/notice texts from the source checkout and pinned submodules under `/usr/share/doc/vexrock-fex/licenses/`, with per-file SHA-256 entries in the build manifest. The artifact is not yet produced: no successful Actions run exists for this source SHA at this review point.
 - `scripts/fetch-vexrock-fex-artifact.sh` searches for a completed successful FEX `ccpp.yml` pull-request run at the exact locked SHA, selects only the one expected unexpired artifact, checks the ZIP member set, SHA-256 sidecar, embedded/external manifests, recursive submodule entries, license-file hashes, and install-tree paths. There is no PPA, release-tag, or alternate-source fallback.
