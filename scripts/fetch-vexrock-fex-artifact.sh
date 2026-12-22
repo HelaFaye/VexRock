@@ -175,10 +175,10 @@ from pathlib import PurePosixPath
 
 archive_path, sidecar_path, external_manifest_path, expected_sha, repository = sys.argv[1:]
 with open(archive_path, "rb") as handle:
-    digest = hashlib.sha256(handle.read()).hexdigest()
+    archive_digest = hashlib.sha256(handle.read()).hexdigest()
 with open(sidecar_path, "r", encoding="ascii") as handle:
     sidecar = handle.read().strip().split()
-if len(sidecar) < 2 or sidecar[0].lower() != digest or PurePosixPath(sidecar[-1]).name != PurePosixPath(archive_path).name:
+if len(sidecar) < 2 or sidecar[0].lower() != archive_digest or PurePosixPath(sidecar[-1]).name != PurePosixPath(archive_path).name:
     raise SystemExit("FEX archive SHA-256 does not match the published checksum sidecar.")
 
 with open(external_manifest_path, "r", encoding="utf-8") as handle:
@@ -289,7 +289,8 @@ with tarfile.open(archive_path, "r:gz") as archive:
     embedded_manifest = json.load(embedded)
 if embedded_manifest != external:
     raise SystemExit("External FEX build manifest differs from the manifest embedded in the install archive.")
-print(digest)
+# Print the archive digest (not a license digest from the loops above).
+print(archive_digest)
 PY
 ) || fail "the FEX artifact archive, checksum sidecar or build manifest failed verification."
 
