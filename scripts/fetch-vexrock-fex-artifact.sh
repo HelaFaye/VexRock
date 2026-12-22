@@ -202,6 +202,21 @@ for item in submodules:
     if any(ch not in "0123456789abcdef" for ch in item["commit"]):
         raise SystemExit(f"Invalid FEX submodule commit: {item!r}")
 
+license_files = external.get("license_files")
+if not isinstance(license_files, list) or not license_files:
+    raise SystemExit("FEX build manifest has no bundled license and notice inventory.")
+license_paths = set()
+for item in license_files:
+    if not isinstance(item, dict):
+        raise SystemExit(f"Invalid FEX license inventory entry: {item!r}")
+    path = item.get("path")
+    digest = item.get("sha256")
+    if not isinstance(path, str) or not path.startswith("usr/share/doc/vexrock-fex/licenses/"):
+        raise SystemExit(f"FEX license path is outside its notice directory: {item!r}")
+    if path in license_paths or not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise SystemExit(f"Invalid or duplicate FEX license inventory entry: {item!r}")
+    license_paths.add(path)
+
 required = {
     "usr/bin/FEX",
     "usr/bin/FEXBash",
@@ -210,6 +225,7 @@ required = {
     "usr/share/fex-emu",
     "usr/lib/fex-emu/HostThunks",
     "usr/share/fex-emu/GuestThunks",
+    "usr/share/doc/vexrock-fex/licenses",
     "usr/share/vexrock/fex-build-manifest.json",
 }
 seen = set()
@@ -249,6 +265,17 @@ with tarfile.open(archive_path, "r:gz") as archive:
     embedded = archive.extractfile("usr/share/vexrock/fex-build-manifest.json")
     if embedded is None:
         raise SystemExit("FEX install archive has no embedded build manifest.")
+    member_by_name = {member.name: member for member in members}
+    for item in license_files:
+        member = member_by_name.get(item["path"])
+        if member is None or not member.isfile():
+            raise SystemExit(f"FEX license text is missing from the install archive: {item['path']}")
+        source = archive.extractfile(member)
+        if source is None:
+            raise SystemExit(f"Could not read FEX license text: {item['path']}")
+        license_digest = hashlib.sha256(source.read()).hexdigest()
+        if license_digest != item["sha256"]:
+            raise SystemExit(f"FEX license text hash mismatch: {item['path']}")
     embedded_manifest = json.load(embedded)
 if embedded_manifest != external:
     raise SystemExit("External FEX build manifest differs from the manifest embedded in the install archive.")
