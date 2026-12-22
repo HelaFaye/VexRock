@@ -22,6 +22,7 @@ VexRock is the Orange Pi 5 Plus Armbian distribution. It consumes the shared `mi
 | Open PR #10 `userpatches/kernel/**/0001-drm-amdgpu-pass-client-id-to-scheduler.patch` | GPL-2.0-only kernel-derived patch | Not part of reviewed `main`; if merged, preserve Linux licensing and provenance. |
 | Open PR #9 customization hook and overlay | Apache-2.0 candidate for original VexRock glue | It uses documented Armbian hooks; Armbian framework code itself remains GPL-2.0. |
 | Open PR #8 CI extractor and binary input | Two different Rockchip licenses | Keep extractor and binary external; do not bundle them based on project license. |
+| FEX emulator package in future VexRock releases | `HelaFaye/FEX`, at an immutable validated fork commit | FEX root license is MIT; preserve the upstream copyright and permission notice. Audit FEX's bundled dependencies and package payloads separately. Do not source a VexRock FEX package from upstream `FEX-Emu/FEX` or a rolling distro package. |
 | Downloaded firmware, boot blobs, OS packages and user-supplied payloads | Per-file/package license | Never implied to be Apache-2.0 by the VexRock root license. |
 
 This is not yet a REUSE-compliant inventory. No `.reuse/dep5` or bulk SPDX identifiers are added while contribution/rights clearance and candidate PR review remain open.
