@@ -1,0 +1,8 @@
+# Immutable source/build contract for the ARM64 FEX host runtime.
+FEX_REPOSITORY_URL="https://github.com/HelaFaye/FEX.git"
+FEX_REPOSITORY="HelaFaye/FEX"
+FEX_SOURCE_COMMIT="38435a1f1808d9e4b8ecb2e4bfd218089964d50d"
+FEX_WORKFLOW_PATH=".github/workflows/ccpp.yml"
+FEX_ARTIFACT_NAME="fex-arm64-armv8.0-${FEX_SOURCE_COMMIT}"
+FEX_ARCHIVE_NAME="fex-install-arm64-armv8.0.tar.gz"
+FEX_MANIFEST_NAME="fex-build-manifest.json"
