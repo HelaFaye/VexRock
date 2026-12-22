@@ -216,12 +216,21 @@ jobs:
       - name: Install FEX host prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install --yes software-properties-common squashfs-tools patchelf binutils util-linux
-          sudo add-apt-repository --yes ppa:fex-emu/fex
-          sudo apt-get update
-          apt-cache policy fex-emu-armv8.0 fex-emu-wine
-          FEX_VERSION='2612.1-1~n'
-          sudo apt-get install --yes "fex-emu-armv8.0=$FEX_VERSION" "fex-emu-wine=$FEX_VERSION"
+          sudo apt-get install --yes squashfs-tools patchelf binutils util-linux curl python3
+
+      - name: Fetch the tested HelaFaye/FEX ARMv8.0 artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/fex-artifact"
+          bash scripts/fetch-vexrock-fex-artifact.sh --output-dir "$RUNNER_TEMP/fex-artifact" \
+            > "$RUNNER_TEMP/fex-artifact-path"
+
+      - name: Install the exact fork-built ARM64 host runtime
+        run: |
+          FEX_ARCHIVE="$(cat "$RUNNER_TEMP/fex-artifact-path")"
+          test -s "$FEX_ARCHIVE"
+          sudo env VEXROCK_ROOTFS=/ VEXROCK_DPKG=/usr/bin/dpkg \
+            VEXROCK_READELF=/usr/bin/readelf VEXROCK_LDCONFIG=/sbin/ldconfig \
+            bash scripts/vexrock-customize-image.sh --install-fex-runtime "$FEX_ARCHIVE" /
           command -v FEX
           command -v FEXBash
           command -v FEXServer
