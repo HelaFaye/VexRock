@@ -19,6 +19,133 @@ log() {
   printf '[vexrock] %s\n' "$*"
 }
 
+FEX_SOURCE_COMMIT="38435a1f1808d9e4b8ecb2e4bfd218089964d50d"
+FEX_RUNTIME_ARCHIVE_NAME="mi50-downstream-payload-vexrock-fex-runtime.tar.gz"
+READELF=\${VEXROCK_READELF:-readelf}
+LDCONFIG=\${VEXROCK_LDCONFIG:-ldconfig}
+
+install_fex_runtime() {
+  local archive=$1 target_root=$2 target_arch
+  [[ -f "$archive" && ! -L "$archive" && -s "$archive" ]] \
+    || fail "fork-built FEX runtime archive is missing or unsafe: $archive"
+  [[ -d "$target_root" ]] || fail "FEX target rootfs does not exist: $target_root"
+  target_arch=$("$DPKG" --print-architecture) || fail "could not query target dpkg architecture"
+  [[ "$target_arch" == arm64 ]] || fail "fork-built FEX runtime requires an arm64 target (got: $target_arch)"
+  [[ ! -e "$target_root/usr/bin/FEX" && ! -L "$target_root/usr/bin/FEX" ]] \
+    || fail "FEX already exists in the target rootfs; refusing to overlay a second source."
+
+  python3 - "$archive" "$FEX_SOURCE_COMMIT" <<'PY'
+import json
+import sys
+import tarfile
+from pathlib import PurePosixPath
+
+archive_path, expected_commit = sys.argv[1:]
+expected = {
+    "schema": "vexrock-fex-install-v1",
+    "repository": "HelaFaye/FEX",
+    "source_commit": expected_commit,
+    "architecture": "arm64",
+    "cpu_baseline": "armv8.0-a+crc",
+    "cmake_tune_arch": "generic",
+    "cmake_tune_cpu": "none",
+    "install_prefix": "/usr",
+    "build_thunks": True,
+    "binfmt_registration": False,
+    "experimental_memory_access_telemetry": "default-off; not enabled by this build",
+}
+required = {
+    "usr/bin/FEX",
+    "usr/bin/FEXBash",
+    "usr/bin/FEXServer",
+    "usr/bin/FEXRootFSFetcher",
+    "usr/share/fex-emu",
+    "usr/lib/fex-emu/HostThunks",
+    "usr/share/fex-emu/GuestThunks",
+    "usr/share/vexrock/fex-build-manifest.json",
+}
+seen = set()
+with tarfile.open(archive_path, "r:gz") as archive:
+    members = archive.getmembers()
+    if not members:
+        raise SystemExit("FEX install archive is empty.")
+    for member in members:
+        path = PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts or not member.name.startswith("usr/"):
+            raise SystemExit(f"Unsafe FEX install archive path: {member.name}")
+        if not (member.isdir() or member.isfile() or member.issym() or member.islnk()):
+            raise SystemExit(f"Unsupported special file in FEX install archive: {member.name}")
+        if member.issym():
+            target = PurePosixPath(member.linkname)
+            resolved = target if target.is_absolute() else path.parent.joinpath(target)
+            parts = []
+            for part in resolved.parts:
+                if part in ("", "/", "."):
+                    continue
+                if part == "..":
+                    if not parts:
+                        raise SystemExit(f"FEX symlink escapes /usr: {member.name} -> {member.linkname}")
+                    parts.pop()
+                else:
+                    parts.append(part)
+            if not parts or parts[0] != "usr":
+                raise SystemExit(f"FEX symlink escapes /usr: {member.name} -> {member.linkname}")
+        if member.islnk():
+            target = PurePosixPath(member.linkname)
+            if target.is_absolute() or ".." in target.parts or not member.linkname.startswith("usr/"):
+                raise SystemExit(f"Unsafe FEX hardlink: {member.name} -> {member.linkname}")
+        if "/binfmt.d/" in member.name or (
+            path.name.startswith("FEX") and path.name.endswith(".conf")
+        ):
+            raise SystemExit(f"FEX binfmt registration is not part of the VexRock artifact: {member.name}")
+        seen.add(member.name)
+    missing = sorted(required - seen)
+    if missing:
+        raise SystemExit(f"FEX install archive is missing required paths: {missing!r}")
+    manifest_file = archive.extractfile("usr/share/vexrock/fex-build-manifest.json")
+    if manifest_file is None:
+        raise SystemExit("FEX install archive has no embedded build manifest.")
+    manifest = json.load(manifest_file)
+for key, value in expected.items():
+    if manifest.get(key) != value:
+        raise SystemExit(f"FEX build manifest mismatch for {key}: {manifest.get(key)!r} != {value!r}")
+submodules = manifest.get("submodules")
+if not isinstance(submodules, list):
+    raise SystemExit("FEX build manifest has no recursive submodule provenance.")
+for item in submodules:
+    if (
+        not isinstance(item, dict)
+        or not isinstance(item.get("path"), str)
+        or not item["path"]
+        or not isinstance(item.get("commit"), str)
+        or len(item["commit"]) != 40
+        or any(char not in "0123456789abcdef" for char in item["commit"])
+    ):
+        raise SystemExit(f"Invalid FEX submodule provenance entry: {item!r}")
+print(f"Validated HelaFaye/FEX {expected_commit}, ARMv8.0-A+CRC artifact.")
+PY
+
+  tar -xzf "$archive" -C "$target_root" --no-same-owner
+  local binary
+  for binary in FEX FEXBash FEXServer FEXRootFSFetcher; do
+    [[ -x "$target_root/usr/bin/$binary" ]] || fail "fork-built FEX artifact did not install usr/bin/$binary"
+    "$READELF" -h "$target_root/usr/bin/$binary" | grep -Fq 'AArch64' \
+      || fail "installed FEX tool is not an AArch64 ELF binary: $binary"
+  done
+  [[ -d "$target_root/usr/lib/fex-emu/HostThunks" ]] \
+    || fail "FEX host thunk library directory is missing after extraction."
+  [[ -d "$target_root/usr/share/fex-emu/GuestThunks" ]] \
+    || fail "FEX guest thunk data directory is missing after extraction."
+  "$LDCONFIG" -r "$target_root" || fail "ldconfig failed for the target rootfs."
+  log "Installed fork-built FEX ARM64 host runtime from HelaFaye/FEX @ $FEX_SOURCE_COMMIT."
+}
+
+if [[ "\${1:-}" == --install-fex-runtime ]]; then
+  [[ $# -eq 3 ]] || fail "usage: $0 --install-fex-runtime ARCHIVE TARGET_ROOTFS"
+  install_fex_runtime "$2" "$3"
+  exit 0
+fi
+
 if [[ -z ${VEXROCK_ROOTFS:-} && "$EUID" -ne 0 ]]; then
   fail "must run as root inside the Armbian target-rootfs chroot"
 fi
@@ -48,19 +175,10 @@ packages=(
 log "Installing Resolute ARM64 gaming diagnostics and user-space prerequisites."
 DEBIAN_FRONTEND=noninteractive "$APT_GET" install -y --no-install-recommends "${packages[@]}"
 
-# The live FEX PPA Resolute/binary-arm64 index was inspected on 2026-12-17.
-# Pin the conservative ARMv8.0 host build: it is compatible with the RK3588
-# Cortex-A76 baseline and avoids assuming optional ARMv8.2 feature flags.
-# Deliberately omit binfmt packages here because they conflict with
-# qemu-user-static on some systems; VIctory can be launched explicitly via FEX.
-FEX_VERSION="2612.1-1~r"
-log "Adding the official FEX PPA and installing the exact indexed ARM64 build $FEX_VERSION."
-DEBIAN_FRONTEND=noninteractive "$APT_GET" install -y --no-install-recommends software-properties-common
-add-apt-repository -y ppa:fex-emu/fex
-DEBIAN_FRONTEND=noninteractive "$APT_GET" update
-DEBIAN_FRONTEND=noninteractive "$APT_GET" install -y --no-install-recommends \
-  "fex-emu-armv8.0=$FEX_VERSION" \
-  "fex-emu-wine=$FEX_VERSION"
+# The fork-built FEX runtime is staged by the shared core as an opaque,
+# checksum-verified downstream payload. Install only the exact locked source.
+FEX_RUNTIME_ARCHIVE="$ROOTFS/tmp/overlay/$FEX_RUNTIME_ARCHIVE_NAME"
+install_fex_runtime "$FEX_RUNTIME_ARCHIVE" "$ROOTFS"
 
 install -d -m 0755 "$ROOTFS/etc/vexrock" "$ROOTFS/usr/local/bin"
 cat > "$ROOTFS/etc/vexrock/runtime-policy.conf" <<'POLICY'
@@ -70,8 +188,9 @@ VEXROCK_HOST_ARCH=arm64
 VEXROCK_HOST_RELEASE=resolute
 VEXROCK_VULKAN_DIAGNOSTICS=installed
 VEXROCK_GAMEMODE=installed
-VEXROCK_FEX=installed-pinned-armv8.0-2612.1-1~r
-VEXROCK_FEX_WINE_MODULES=installed-2612.1-1~r
+VEXROCK_FEX=installed-from-HelaFaye-FEX-${FEX_SOURCE_COMMIT}
+VEXROCK_FEX_CPU_BASELINE=armv8.0-a+crc
+VEXROCK_FEX_WINE_MODULES=not-installed-not-required-for-x86-64-guest-wine
 VEXROCK_FEX_ROOTFS=per-user-setup-required-writable-ubuntu-24.04-x86-64
 VEXROCK_ARM64EC_WINE=not-installed-experimental
 VEXROCK_GUEST_WINE=not-installed-user-runs-vexrock-install-guest-wine
@@ -922,7 +1041,7 @@ else
 fi
 
 printf '\nTool availability:\n'
-for tool in FEX FEXBash FEXLoader FEXRootFSFetcher FEXServer patchelf readelf ldd sudo mount umount mountpoint chroot vexrock-setup-fex-rootfs vexrock-fex-guest-chroot vexrock-install-guest-wine vexrock-wine-smoke vexrock-windows-pe-smoke wine wine64 gamemoderun vulkaninfo; do
+for tool in FEX FEXBash FEXRootFSFetcher FEXServer patchelf readelf ldd sudo mount umount mountpoint chroot vexrock-setup-fex-rootfs vexrock-fex-guest-chroot vexrock-install-guest-wine vexrock-wine-smoke vexrock-windows-pe-smoke wine wine64 gamemoderun vulkaninfo; do
   if command -v "$tool" >/dev/null 2>&1; then
     printf '  PRESENT  %s\n' "$tool"
   else
@@ -962,4 +1081,4 @@ CHECK
 chmod 0755 "$ROOTFS/usr/local/bin/vexrock-runtime-check"
 
 log "Installed VexRock diagnostic layer for release=$RELEASE family=$LINUXFAMILY board=$BOARD desktop=$BUILD_DESKTOP."
-log "Installed FEX ARM64 host/WoW64 modules, writable guest setup, and official chroot.py package-management wrapper; ARM64EC Wine, Windows Wine/Proton, and VKD3D-Proton remain pending separate qualification."
+log "Installed fork-built FEX ARM64 host runtime, writable guest setup, and official chroot.py package-management wrapper; guest Wine remains opt-in, and ARM64EC Wine, Proton, and VKD3D-Proton remain unqualified."
