@@ -23,7 +23,8 @@ Required environment:
                      or 50 GiB for image mode).
 
 The script delegates all kernel/AMDGPU/KFD/firmware/ROCm work to the pinned
-platform/mi50-arm submodule. VexRock contributes only scripts/vexrock-customize-image.sh.
+platform/mi50-arm submodule. VexRock fetches the exact tested HelaFaye/FEX
+ARMv8.0 artifact and supplies it through the core's verified downstream payload contract.
 USAGE
 }
 
@@ -93,6 +94,33 @@ export MI50_DOWNSTREAM_REPOSITORY="$VEXROCK_ORIGIN"
 export MI50_DOWNSTREAM_COMMIT="$VEXROCK_SHA"
 export MI50_DOWNSTREAM_HOOK_PATH="$HOOK_PATH"
 export MI50_DOWNSTREAM_HOOK_SHA256="$HOOK_SHA256"
+
+# --check-only validates builder capacity and source pins without fetching
+# binaries or entering the image preparation pipeline.
+CHECK_ONLY=0
+for arg in "${ARGS[@]}"; do
+  [[ "$arg" == --check-only ]] && CHECK_ONLY=1
+done
+if [ "$CHECK_ONLY" -eq 0 ]; then
+  # Require the immutable shared-core revision to implement the generic,
+  # checksum-verified payload API before trying to build a FEX-backed image.
+  grep -q 'MI50_DOWNSTREAM_PAYLOAD_PATH' "$CORE_ROOT/scripts/mi50-downstream-layer.sh" \
+    || fail "Pinned mi50-arm core $CORE_SHA predates the verified downstream payload API; update the platform-core pin after mi50-arm PR #24 is validated and merged."
+
+  # The fetcher fails closed unless a successful FEX PR workflow exists for
+  # the exact source SHA in fex-source.lock. There is no PPA fallback.
+  # shellcheck source=userpatches/config/fex-source.lock
+  source "$ROOT/userpatches/config/fex-source.lock"
+  FEX_CACHE_DIR="$MI50_BUILDER_ROOT/artifacts/vexrock-fex/$FEX_SOURCE_COMMIT"
+  FEX_ARTIFACT_PATH=$(bash "$ROOT/scripts/fetch-vexrock-fex-artifact.sh" --output-dir "$FEX_CACHE_DIR") \
+    || fail "Could not obtain the tested fork-local FEX artifact."
+  FEX_ARTIFACT_SHA256=$(sha256sum "$FEX_ARTIFACT_PATH" | awk '{print $1}')
+  export MI50_DOWNSTREAM_PAYLOAD_PATH="$FEX_ARTIFACT_PATH"
+  export MI50_DOWNSTREAM_PAYLOAD_NAME="vexrock-fex-runtime.tar.gz"
+  export MI50_DOWNSTREAM_PAYLOAD_SHA256="$FEX_ARTIFACT_SHA256"
+  log "FEX source: $FEX_REPOSITORY @ $FEX_SOURCE_COMMIT"
+  log "FEX install artifact SHA-256: $FEX_ARTIFACT_SHA256"
+fi
 
 log "VexRock source: $VEXROCK_SHA"
 log "Shared platform core: $CORE_SHA"
