@@ -21,8 +21,8 @@ log() {
 
 FEX_SOURCE_COMMIT="38435a1f1808d9e4b8ecb2e4bfd218089964d50d"
 FEX_RUNTIME_ARCHIVE_NAME="mi50-downstream-payload-vexrock-fex-runtime.tar.gz"
-READELF=\${VEXROCK_READELF:-readelf}
-LDCONFIG=\${VEXROCK_LDCONFIG:-ldconfig}
+READELF=${VEXROCK_READELF:-readelf}
+LDCONFIG=${VEXROCK_LDCONFIG:-ldconfig}
 
 install_fex_runtime() {
   local archive=$1 target_root=$2 target_arch
@@ -140,7 +140,7 @@ PY
   log "Installed fork-built FEX ARM64 host runtime from HelaFaye/FEX @ $FEX_SOURCE_COMMIT."
 }
 
-if [[ "\${1:-}" == --install-fex-runtime ]]; then
+if [[ "${1:-}" == --install-fex-runtime ]]; then
   [[ $# -eq 3 ]] || fail "usage: $0 --install-fex-runtime ARCHIVE TARGET_ROOTFS"
   install_fex_runtime "$2" "$3"
   exit 0
