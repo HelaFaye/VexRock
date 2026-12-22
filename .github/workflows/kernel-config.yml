@@ -1,10 +1,6 @@
-name: Pinned AMDGPU kernel build
+name: Legacy experimental AMDGPU kernel source check (manual-only)
 
 on:
-  push:
-    branches: [main, feat/pinned-armbian-desktop-baseline]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +8,7 @@ permissions:
 
 jobs:
   kernel-build:
-    name: Cross-build pinned RK35xx kernel and AMDGPU/KFD modules
+    name: Legacy standalone RK35xx kernel compile (not the production image path)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

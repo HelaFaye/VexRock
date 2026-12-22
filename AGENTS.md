@@ -17,6 +17,7 @@
 - This repository owns the Orange Pi 5 Plus Armbian distribution: its Armbian build hooks, board-specific boot chain, selected DDR/BL31/U-Boot inputs, image composition, and distro release policy stay here.
 - Carbide is a separate distribution that consumes a pinned `mi50-arm` core revision. Do not make Carbide depend on VexRock's distro packaging or copy VexRock-specific boot policy into the common core.
 - Keep distro-specific test wiring in this repository. If a shared-core API or artifact contract changes, update its owner first and consume an immutable tested revision here.
+- The production image entry point is `scripts/build-vexrock-image.sh`, which delegates kernel/AMDGPU/KFD/firmware/ROCm ownership to the pinned `mi50-arm` core. The old `scripts/build-image.sh` and `.github/workflows/kernel-config.yml` are manual-only legacy experiments; the script requires an explicit `VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1` opt-in and must never be used to build production images or qualify the shared-core kernel.
 - QEMU ARM64 userspace or generic-machine tests do not emulate RK3588 DDR initialization or qualify modified LPDDR4X timing. Keep those limitations explicit in CI and release claims.
 
 ## Validation

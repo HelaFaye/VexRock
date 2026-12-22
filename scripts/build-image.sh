@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
-# Build only from an existing, clean, pinned Armbian checkout.
+# LEGACY ONLY: production images must use scripts/build-vexrock-image.sh.
 set -euo pipefail
 
-usage() { printf 'Usage: %s [--check] <armbian-build-checkout>\n' "$0" >&2; }
-if [[ $# == 2 && $1 == --check ]]; then mode=check; framework=$2
-elif [[ $# == 1 ]]; then mode=build; framework=$1
-else usage; exit 2
+usage() {
+  printf 'Usage: %s --check <armbian-build-checkout>\n' "$0" >&2
+  printf '       VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1 %s --legacy-build <armbian-build-checkout>\n' "$0" >&2
+}
+if [[ $# == 2 && $1 == --check ]]; then
+  mode=check
+  framework=$2
+elif [[ $# == 2 && $1 == --legacy-build ]]; then
+  mode=build
+  framework=$2
+  [[ "\${VEXROCK_ALLOW_LEGACY_IMAGE_BUILD:-}" == 1 ]] || {
+    printf 'ERROR: legacy standalone Armbian image builds are disabled. Use scripts/build-vexrock-image.sh for production; set VEXROCK_ALLOW_LEGACY_IMAGE_BUILD=1 only for an intentional legacy experiment.\n' >&2
+    exit 1
+  }
+else
+  usage
+  exit 2
 fi
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
