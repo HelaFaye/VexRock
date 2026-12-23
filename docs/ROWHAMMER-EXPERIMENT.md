@@ -81,7 +81,7 @@ The extracted text exposes `trfc_mode=0`, but no direct `tREFI` parameter. This 
 - DDR binary SHA-256: `4986b4711fee4a32f716fcf6e3491291f43193ded98caff7cff3e2f081b506e6`
 - Extractor SHA-256: `1edfd0cbfed0f7650523d03881822015ba1301bb412629d54b2fca892eea86a7`
 - Artifact ZIP SHA-256: `bdc85b670f330f6ac48b257ae7b73b4867813dc9be4b0c1d1345e6318daa14d2`
-- Artifact: [rk3588-ddr-baseline-audit-b3924c82c77936579554c453ad13ecfce563d225](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50008165559/artifacts/17095020282)
+- Artifact: [rk3588-ddr-baseline-audit-b3924c82c77936579554c453ad13ecfce563d225](https://github.com/HelaFaye/VexRock/actions/runs/50008165559/artifacts/17095020282)
 
 ## Required gates before an A/B mitigation build
 

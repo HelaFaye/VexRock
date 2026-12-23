@@ -316,7 +316,7 @@ These references are leads for further validation, not proof that the target com
 - Local validation passed: Bash syntax checks and `bash tests/test-build-image.sh`.
 - Verified that the current upstream `armbian/configng` KDE Plasma definition lists Ubuntu Resolute for `arm64` and `amd64` and defines a minimal tier. This package-definition source is consumed separately through `armbian-config`; its version/YAML revision is not pinned by the framework lock, and actual APT/package resolution still requires a real image build.
 - GitHub Actions passed for PR #1 commit `d47a6160153ad67b99feaf6fd2f63d1f030d4e16`: the dedicated pinned-profile workflow and all four existing CI jobs (x64 shell tests, native ARM64 shell tests, workflow lint, and live Armbian board metadata validation).
-- PR #1 is open for review: https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/pull/1
+- PR #1 is open for review: https://github.com/HelaFaye/VexRock/pull/1
 - No Armbian image was built in this work. No Orange Pi 5 Plus/MI50 hardware test was performed. PCIe resource assignment, AMDGPU binding, DRM, Vulkan, KFD/ROCm, power, cooling, and application qualification remain open.
 - The RK3588 vendor desktop's Panthor overlay concerns the integrated RK3588 GPU; it is not MI50 support or evidence about the external accelerator.
 
@@ -367,7 +367,7 @@ Added `userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-id-to-sc
 
 ## AMDGPU scheduler API patch validation update — 2026-12-17
 
-The corrected userpatches patch is now accepted by the exact pinned-source workflow. On PR head `b450f40114056bd4780a50afbde495fc7c97a34b`, run [50006300241](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50006300241) passed:
+The corrected userpatches patch is now accepted by the exact pinned-source workflow. On PR head `b450f40114056bd4780a50afbde495fc7c97a34b`, run [50006300241](https://github.com/HelaFaye/VexRock/actions/runs/50006300241) passed:
 - exact pinned framework and kernel source checkout;
 - `git apply --check` and application of the AMDGPU scheduler client-ID patch;
 - ARM64 Kconfig resolution and the final AMDGPU/KFD config validator.
@@ -377,18 +377,18 @@ The full `Image modules` ARM64 cross-build is still in progress. No successful c
 
 ## 2026-12-17 — VexRock licensing and source inventory
 
-The project name is VexRock; repository slug remains `OrangePi5P-Gaming-Armbian`. Added a scoped licensing policy and third-party source inventory on a documentation-only branch. Apache-2.0 is proposed only for original VexRock tooling/docs/tests after rights clearance. Open PR #1's AMDGPU scheduler patch is kernel-derived GPL-2.0-only; PR #2's hook/overlay is an Apache candidate; PR #3's DDR blob and extractor have separate Rockchip terms. The Armbian build, kernel and Radxa U-Boot pins are recorded in the inventory.
+The repository has since been renamed to the canonical `HelaFaye/VexRock` slug. Added a scoped licensing policy and third-party source inventory on a documentation-only branch. Apache-2.0 is proposed only for original VexRock tooling/docs/tests after rights clearance. Open PR #1's AMDGPU scheduler patch is kernel-derived GPL-2.0-only; PR #2's hook/overlay is an Apache candidate; PR #3's DDR blob and extractor have separate Rockchip terms. The Armbian build, kernel and Radxa U-Boot pins are recorded in the inventory.
 
 No root license, SPDX tags, `.reuse/dep5`, firmware binary or DDR binary was added. PRs #1-#3 remain unmerged in the reviewed main baseline. No image build, firmware modification, board boot or hardware qualification is claimed. Remaining work: review contributor rights, verify exact Rockchip agreement coverage, inventory AMD firmware/package notices, and generate an SBOM/notice bundle from an actual image.
 
 ## 2026-12-17 — exact pinned AMDGPU kernel cross-build passed
 
-The updated exact-head run [50006586216](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50006586216) completed successfully for PR head `ebc6befba93c13612071c0ec9224305dd3eecca6`.
+The updated exact-head run [50006586216](https://github.com/HelaFaye/VexRock/actions/runs/50006586216) completed successfully for PR head `ebc6befba93c13612071c0ec9224305dd3eecca6`.
 
 - The workflow applied `userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-id-to-scheduler.patch` to the exact pinned Linux source.
 - ARM64 `olddefconfig` completed and the AMDGPU/KFD, PCI/MSI, PCIe/AER, Rockchip host, ARM SMMU and compressed-firmware configuration assertions passed.
 - The `Image modules` build completed. The log identifies `arch/arm64/boot/Image` as an ARM64 boot image and `drivers/gpu/drm/amd/amdgpu/amdgpu.ko` as an AArch64 ELF relocatable module.
-- This supersedes the earlier failed run/comment [49764434474](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/49764434474), which reported the scheduler API mismatch before the compatibility patch was corrected.
+- This supersedes the earlier failed run/comment [49764434474](https://github.com/HelaFaye/VexRock/actions/runs/49764434474), which reported the scheduler API mismatch before the compatibility patch was corrected.
 
 This is pinned-source AArch64 cross-build evidence only. No bootable Armbian image, Orange Pi hardware, PCIe/BAR allocation, firmware loading, AMDGPU binding, DRM/Vulkan, KFD, ROCm/HIP execution, or sustained GPU stability has been demonstrated.
 
@@ -400,7 +400,7 @@ This is pinned-source AArch64 cross-build evidence only. No bootable Armbian ima
 - The hook does not install packages, enable services, change PCIe configuration, pin IRQs, configure zram, flash firmware, or claim GPU support. Systemd services must receive their own reviewed environment configuration.
 - Added `tests/test-customize-image.sh` for target scoping, idempotent overlay installation, permissions, and missing-overlay rejection; added Bash syntax and test execution to the existing x64/native-ARM64 CI matrix.
 - PR #2 remains stacked on PR #1. Its branch has now incorporated the synchronized PR #1 head `0a1351fc58769e201573ba197b4a4b75dcf11c1a` via a two-parent merge commit; the customization hook remains a separate change.
-- Exact-head CI run [50004684039](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50004684039) passed on head `558cfe420c48ec7b0f141db6da4b5ed06610e31e`: x64 ShellCheck/tests, native ARM64 ShellCheck/tests, actionlint, and current Armbian board metadata validation.
+- Exact-head CI run [50004684039](https://github.com/HelaFaye/VexRock/actions/runs/50004684039) passed on head `558cfe420c48ec7b0f141db6da4b5ed06610e31e`: x64 ShellCheck/tests, native ARM64 ShellCheck/tests, actionlint, and current Armbian board metadata validation.
 - No full image build or physical Orange Pi/MI50 test has been performed. CI validates the hook and fixture behavior only.
 
 ## 2026-12-17 — Establish VexRock dependency on the shared mi50-arm core
@@ -754,7 +754,7 @@ This is pinned-source AArch64 cross-build evidence only. No bootable Armbian ima
 - The extraction job is read-only. It does not rebuild/modify the DDR blob, generate an A/B image, flash media, or test physical RowHammer behavior.
 - The tool guide identifies `per_bank_ref_en` and `derate_en` as RK3588 options from DDR binary V1.09; `ext_temp_ref` is not listed for RK3588. This rules out treating `ext_temp_ref` as an established RK3588 2× refresh control.
 - The next gate is to review the actual extracted parameter report, establish a supported refresh-policy change and round-trip semantics, and verify the exact board DRAM topology and recovery path before proposing a hardened image.
-- CI run #50008165559 passed, then the tightened baseline assertions passed in run #50008467774; the repository's general CI also passed in run #50008467909. The latter extraction artifact is [artifact 17095036104](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50008467774/artifacts/17095036104), ZIP digest `e39504ae44dfa1a6b199503e208d8f5affa2ddfc3b97b85e13e770c582749bda`. The extracted binary identifies firmware v1.20, `first_init_dram_type=8` (LPDDR4X per the guide), `per_bank_ref_en=1`, `derate_en=1`, `ext_temp_ref=0`, and `trfc_mode=0`. The extractor report has no direct `tREFI` parameter. The binary requests LPDDR4X initial training; physical DRAM identity still requires hardware/board evidence.
+- CI run #50008165559 passed, then the tightened baseline assertions passed in run #50008467774; the repository's general CI also passed in run #50008467909. The latter extraction artifact is [artifact 17095036104](https://github.com/HelaFaye/VexRock/actions/runs/50008467774/artifacts/17095036104), ZIP digest `e39504ae44dfa1a6b199503e208d8f5affa2ddfc3b97b85e13e770c582749bda`. The extracted binary identifies firmware v1.20, `first_init_dram_type=8` (LPDDR4X per the guide), `per_bank_ref_en=1`, `derate_en=1`, `ext_temp_ref=0`, and `trfc_mode=0`. The extractor report has no direct `tREFI` parameter. The binary requests LPDDR4X initial training; physical DRAM identity still requires hardware/board evidence.
 - Baseline SHA-256: DDR binary `4986b4711fee4a32f716fcf6e3491291f43193ded98caff7cff3e2f081b506e6`; extractor `1edfd0cbfed0f7650523d03881822015ba1301bb412629d54b2fca892eea86a7`. Artifact ZIP digest `bdc85b670f330f6ac48b257ae7b73b4867813dc9be4b0c1d1345e6318daa14d2`.
 - Updated the workflow script to assert the known pinned baseline values, so unexpected upstream artifact substitution or extractor drift fails CI.
 - No hardware mitigation claim is made. This successful Actions run proves input identity and parameter extraction only.
@@ -767,27 +767,27 @@ This is pinned-source AArch64 cross-build evidence only. No bootable Armbian ima
 - Both jobs assert the same extracted baseline fields, including `first_init_dram_type=8`, `lp4x_freq=2112`, `ext_temp_ref=0`, `per_bank_ref_en=1`, and `derate_en=1`.
 - QEMU coverage is limited to ARM64 userspace execution of the Python extractor. It cannot execute or validate Rockchip SPL/DDR firmware or model RK3588 DDR/LPDDR4X electrical behavior. No firmware is modified or booted.
 - Ownership boundary recorded in VexRock `AGENTS.md`: `mi50-arm` is the shared hardware/platform core; Carbide and VexRock own separate distribution integration and boot/image policies. The VexRock-specific DDR blob selection and audit remain here.
-- Previous baseline extraction CI passed on exact commit `16f3924d5c188c88270c86e7377fd87377412709` (run [50008638021](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50008638021)); the general distro CI also passed on that commit (run [50008638022](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50008638022)). The newly added QEMU job has not yet been run at this progress entry.
+- Previous baseline extraction CI passed on exact commit `16f3924d5c188c88270c86e7377fd87377412709` (run [50008638021](https://github.com/HelaFaye/VexRock/actions/runs/50008638021)); the general distro CI also passed on that commit (run [50008638022](https://github.com/HelaFaye/VexRock/actions/runs/50008638022)). The newly added QEMU job has not yet been run at this progress entry.
 - No shared-core implementation was added to VexRock, and no changes were made to Carbide or OmniCortex.
 
 
 ### QEMU execution result — 2026-12-17
 
-- Exact PR head `1737f0525592509dae6012bf8c0f0bdd73389162` passed both jobs in [workflow run 50009158084](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50009158084): x86_64 extraction and ARM64 Ubuntu userspace under QEMU.
+- Exact PR head `1737f0525592509dae6012bf8c0f0bdd73389162` passed both jobs in [workflow run 50009158084](https://github.com/HelaFaye/VexRock/actions/runs/50009158084): x86_64 extraction and ARM64 Ubuntu userspace under QEMU.
 - QEMU job successfully ran the same pinned Python extractor against the same verified DDR blob; it produced the same expected parameter values and the same tool/binary SHA-256 values as x86_64.
-- Artifacts: [x86_64 report](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50009158084/artifacts/17095640034) and [ARM64/QEMU report](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50009158084/artifacts/17093724891).
+- Artifacts: [x86_64 report](https://github.com/HelaFaye/VexRock/actions/runs/50009158084/artifacts/17095640034) and [ARM64/QEMU report](https://github.com/HelaFaye/VexRock/actions/runs/50009158084/artifacts/17093724891).
 - Follow-up improvement adds the actual userspace architecture to the report and hashes the extracted parameter file itself, enabling exact cross-architecture output comparison. That improved version is queued for a fresh exact-head run.
 
 
 ## 2026-12-17 — VexRock licensing and source inventory
 
-The project name is VexRock; repository slug remains `OrangePi5P-Gaming-Armbian`. Added a scoped licensing policy and third-party source inventory on a documentation-only branch. Apache-2.0 is proposed only for original VexRock tooling/docs/tests after rights clearance. Open PR #1's AMDGPU scheduler patch is kernel-derived GPL-2.0-only; PR #2's hook/overlay is an Apache candidate; PR #3's DDR blob and extractor have separate Rockchip terms. The Armbian build, kernel and Radxa U-Boot pins are recorded in the inventory.
+The repository has since been renamed to the canonical `HelaFaye/VexRock` slug. Added a scoped licensing policy and third-party source inventory on a documentation-only branch. Apache-2.0 is proposed only for original VexRock tooling/docs/tests after rights clearance. Open PR #1's AMDGPU scheduler patch is kernel-derived GPL-2.0-only; PR #2's hook/overlay is an Apache candidate; PR #3's DDR blob and extractor have separate Rockchip terms. The Armbian build, kernel and Radxa U-Boot pins are recorded in the inventory.
 
 No root license, SPDX tags, `.reuse/dep5`, firmware binary or DDR binary was added. PRs #1-#3 remain unmerged in the reviewed main baseline. No image build, firmware modification, board boot or hardware qualification is claimed. Remaining work: review contributor rights, verify exact Rockchip agreement coverage, inventory AMD firmware/package notices, and generate an SBOM/notice bundle from an actual image.
 
 ## 2026-12-17 — pinned RK3588 DDR audit CI passed
 
-Exact-head workflow [50009634035](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/actions/runs/50009634035) completed successfully on PR #3:
+Exact-head workflow [50009634035](https://github.com/HelaFaye/VexRock/actions/runs/50009634035) completed successfully on PR #3:
 - the x86-64 job linted and ran the read-only DDR extractor against the pinned Armbian Rockchip binary;
 - the ARM64 job repeated the extraction in an Ubuntu ARM64 userspace under QEMU;
 - both jobs uploaded separate baseline extraction evidence artifacts with checksums recorded by GitHub.
