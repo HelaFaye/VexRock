@@ -944,3 +944,11 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
   - It verified `HelaFaye/FEX@153aac2` (run 51031658709, artifact 17537000955), archive SHA-256 `1024844a1ff1b5ab9ab238ab0e0a15c1cecdd7bf3dd2b00ff2295ecd6662b44d`, plus the ARMv8.0-A+CRC manifest and bundled notices.
   - Smokes: the x86-64 guest, Wine 9.0, Windows `cmd.exe` PE (`Microsoft Windows 10.0.19043`) and `OPENERA_CLI_HELP=passed`.
   - All 13 non-skipped checks on `4445553` passed. This is hosted ARM64 emulation, not Orange Pi hardware.
+
+## 2026-12-23 — shared core pin moved to mi50-arm `main` at `71efc86`
+
+- mi50-arm PR #23 (combined platform candidate, Linux 6.18.68) and PR #24 (hash-verified downstream payload API) merged into mi50-arm `main` on 2026-12-23 at `503f1f6` and `71efc86f96f71ccf0111afc75b8e862789069aad`.
+- `platform/mi50-arm` and `userpatches/config/platform-core.lock` move from `d3c9f9a9ef7ceccf6d2a4fccdd26c2fc3874a052` (an ancestor) to `71efc86`. The range adds the payload API, QEMU-harness, CI and documentation changes; it changes no kernel, kernel config or patch.
+- Review before merging PR #24: its downstream-layer, prepare and CI tests passed locally and shellcheck reported nothing. Its payload naming matches this repository: `build-vexrock-image.sh` passes `vexrock-fex-runtime.tar.gz`, and `vexrock-customize-image.sh` reads `mi50-downstream-payload-vexrock-fex-runtime.tar.gz`.
+- Not yet run: a full VexRock image build at this pin, and any physical Orange Pi boot.
+
