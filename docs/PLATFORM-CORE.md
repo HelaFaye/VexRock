@@ -62,6 +62,16 @@ MI50_BUILDER_ROOT=/path/to/large-volume/mi50-builder \
   bash scripts/build-vexrock-image.sh all
 ```
 
+The full build downloads the locked FEX Actions artifact. GitHub serves artifact zips only to authenticated requests, so either export a token with Actions read access as `GH_TOKEN`, or, without a token or the GitHub CLI, download the zip from the FEX run page in a signed-in browser and pass its path:
+
+```bash
+MI50_BUILDER_ROOT=/path/to/large-volume/mi50-builder \
+VEXROCK_FEX_ARTIFACT_ZIP=/path/to/fex-arm64-armv8.0-<commit>.zip \
+  bash scripts/build-vexrock-image.sh image
+```
+
+The fetcher still looks up the successful run and artifact anonymously, requires the local zip's SHA-256 to equal the digest GitHub publishes for that artifact, and then applies the same archive checksum, manifest and license checks as a token download.
+
 Use `image` instead of `all` only when the pinned core's validated cross-built ROCm prefix already exists under the selected builder root. The core runner enforces its own resource requirements (at least 24 GiB RAM and 120 GiB free space for `all`; 50 GiB for `image`), Armbian/Docker prerequisites, source pins, and sudo checks. The wrapper deliberately does not expose publication.
 
 The wrapper is covered by shell tests and exact-head CI, but no VexRock image has yet been built through it. The core-pin update to `71efc86` removed the last source-side block (the verified-payload API from mi50-arm PR #24); a full image build has not yet been run. The resulting image still needs a boot on the exact Orange Pi 5 Plus, PCIe/BAR and AMDGPU bring-up, Vulkan feature and workload tests, and then application-specific FEX/Wine validation. Proton/VKD3D-Proton, D3D12/GameCore and physical hardware remain unqualified. Do not build a second kernel/AMDGPU stack here.

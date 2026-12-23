@@ -21,6 +21,7 @@ source "$LOCK"
 [[ "$FEX_MANIFEST_NAME" == fex-build-manifest.json ]] || fail "unexpected FEX manifest name."
 
 OUTPUT_DIR=${VEXROCK_FEX_ARTIFACT_DIR:-}
+ZIP_INPUT=${VEXROCK_FEX_ARTIFACT_ZIP:-}
 while (($#)); do
   case "$1" in
     --output-dir)
@@ -28,9 +29,14 @@ while (($#)); do
       OUTPUT_DIR=$2
       shift 2
       ;;
+    --artifact-zip)
+      (($# >= 2)) || fail "--artifact-zip requires a path."
+      ZIP_INPUT=$2
+      shift 2
+      ;;
     -h|--help)
       cat <<'USAGE'
-Usage: scripts/fetch-vexrock-fex-artifact.sh [--output-dir PATH]
+Usage: scripts/fetch-vexrock-fex-artifact.sh [--output-dir PATH] [--artifact-zip PATH]
 
 Find the successful Actions run for the exact SHA in
 userpatches/config/fex-source.lock (a pull_request run, or a push run on the
@@ -39,6 +45,11 @@ its archive checksum and embedded source/submodule manifest, and print the
 validated archive path. Run and artifact lookup work anonymously; GitHub
 requires an authenticated token (GH_TOKEN) to download any Actions
 artifact zip, including from a public repository.
+
+Without a token, download the artifact zip from the run page in a signed-in
+browser and pass it with --artifact-zip PATH (or VEXROCK_FEX_ARTIFACT_ZIP).
+Its SHA-256 must equal the digest GitHub publishes for that artifact; the
+same archive, checksum and manifest checks then apply.
 USAGE
       exit 0
       ;;
@@ -122,21 +133,41 @@ if len(items) != 1:
     raise SystemExit(
         f"Expected exactly one unexpired artifact named {expected_name!r}; found {len(items)}."
     )
-print(items[0]["id"])
+print(items[0]["id"], items[0].get("digest") or "")
 PY
 ) || fail "the successful FEX run does not expose exactly one unexpired ARMv8.0 artifact."
+read -r ARTIFACT_ID ARTIFACT_DIGEST <<<"$ARTIFACT_ID"
 [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]] || fail "GitHub returned an invalid FEX artifact ID."
+ARTIFACT_ZIP_SHA=
+if [[ "${ARTIFACT_DIGEST:-}" =~ ^sha256:([0-9a-f]{64})$ ]]; then
+  ARTIFACT_ZIP_SHA=${BASH_REMATCH[1]}
+elif [[ -n "${ARTIFACT_DIGEST:-}" ]]; then
+  fail "GitHub returned an unexpected artifact digest format: $ARTIFACT_DIGEST"
+fi
 
 ZIP="$TMP/fex-artifact.zip"
-log "Downloading $FEX_ARTIFACT_NAME from successful FEX workflow run $RUN_ID."
-[[ -n "${GH_TOKEN:-}" ]] \
-  || fail "GH_TOKEN is required: GitHub only serves Actions artifact zips to authenticated requests."
-# curl does not forward this Authorization header when GitHub redirects the
-# download to its pre-signed blob-storage URL on another host.
-curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
-  --connect-timeout 30 -H "Authorization: Bearer $GH_TOKEN" \
-  "$API/actions/artifacts/$ARTIFACT_ID/zip" --output "$ZIP" \
-  || fail "could not download the public FEX Actions artifact $ARTIFACT_ID."
+if [[ -n "$ZIP_INPUT" ]]; then
+  [[ -f "$ZIP_INPUT" && ! -L "$ZIP_INPUT" ]] || fail "--artifact-zip must name a regular, non-symlink file: $ZIP_INPUT"
+  [[ -n "$ARTIFACT_ZIP_SHA" ]] \
+    || fail "GitHub publishes no digest for artifact $ARTIFACT_ID, so a locally supplied zip cannot be verified; use GH_TOKEN instead."
+  cp -- "$ZIP_INPUT" "$ZIP"
+  log "Using the locally supplied artifact zip for $FEX_ARTIFACT_NAME (run $RUN_ID, artifact $ARTIFACT_ID)."
+else
+  log "Downloading $FEX_ARTIFACT_NAME from successful FEX workflow run $RUN_ID."
+  [[ -n "${GH_TOKEN:-}" ]] \
+    || fail "GH_TOKEN is required: GitHub only serves Actions artifact zips to authenticated requests. Without a token, download the zip from https://github.com/$FEX_REPOSITORY/actions/runs/$RUN_ID in a signed-in browser and pass --artifact-zip PATH (or VEXROCK_FEX_ARTIFACT_ZIP=PATH)."
+  # curl does not forward this Authorization header when GitHub redirects the
+  # download to its pre-signed blob-storage URL on another host.
+  curl --fail --silent --show-error --location --retry 3 --retry-delay 2 \
+    --connect-timeout 30 -H "Authorization: Bearer $GH_TOKEN" \
+    "$API/actions/artifacts/$ARTIFACT_ID/zip" --output "$ZIP" \
+    || fail "could not download the public FEX Actions artifact $ARTIFACT_ID."
+fi
+if [[ -n "$ARTIFACT_ZIP_SHA" ]]; then
+  ZIP_SHA=$(sha256sum -- "$ZIP" | awk '{print $1}')
+  [[ "$ZIP_SHA" == "$ARTIFACT_ZIP_SHA" ]] \
+    || fail "artifact zip SHA-256 $ZIP_SHA does not match GitHub's published digest $ARTIFACT_ZIP_SHA."
+fi
 
 EXTRACT="$TMP/extracted"
 mkdir -m 0700 "$EXTRACT"
