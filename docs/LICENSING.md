@@ -52,9 +52,9 @@ This is not yet a REUSE-compliant inventory. No `.reuse/dep5` or bulk SPDX ident
 
 ## Current open PR scope (not merged into reviewed main)
 
-- [PR #10](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/pull/10), candidate head `f01ba83d744221120ffb82dfb706cf6672d4a94f`: pinned Armbian/kernel/U-Boot baseline and AMDGPU scheduler API compatibility patch. That patch modifies Linux AMDGPU source and must retain GPL-2.0-only terms.
-- [PR #9](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/pull/9), head `c214e323f7dc125f2c766265d0a64c80238390d1`: target-scoped customization script and overlay. Keep project-authored glue separate from Armbian framework source.
-- [PR #8](https://github.com/HelaFaye/OrangePi5P-Gaming-Armbian/pull/8), head `38928105961fa836761f646f0eadd393d10adb25`: read-only DDR binary audit. It downloads separately pinned Rockchip assets, verifies Git blob identities, and extracts parameters. It does not modify or package the binary.
+- [PR #10](https://github.com/HelaFaye/VexRock/pull/10), candidate head `f01ba83d744221120ffb82dfb706cf6672d4a94f`: pinned Armbian/kernel/U-Boot baseline and AMDGPU scheduler API compatibility patch. That patch modifies Linux AMDGPU source and must retain GPL-2.0-only terms.
+- [PR #9](https://github.com/HelaFaye/VexRock/pull/9), head `c214e323f7dc125f2c766265d0a64c80238390d1`: target-scoped customization script and overlay. Keep project-authored glue separate from Armbian framework source.
+- [PR #8](https://github.com/HelaFaye/VexRock/pull/8), head `38928105961fa836761f646f0eadd393d10adb25`: read-only DDR binary audit. It downloads separately pinned Rockchip assets, verifies Git blob identities, and extracts parameters. It does not modify or package the binary.
 
 Recheck exact PR heads and changed-file lists before merge. PR #9 is stacked on PR #10; do not rebase/merge it as though it were independent.
 
