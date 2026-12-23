@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/all-open-prs-20261219]
+  # Run exact-head checks for stacked PRs as well as PRs targeting main.
   pull_request:
-    branches: [main]
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:
@@ -25,8 +25,10 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
-      - name: Check out project
+      - name: Check out project and pinned platform core
         uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Install ShellCheck
         run: |
@@ -45,8 +47,56 @@ jobs:
       - name: Test hardware report collector
         run: bash tests/test-collector.sh
 
+      - name: Test pinned Armbian image customization hook
+        run: bash tests/test-customize-image.sh
+
+      - name: Test legacy AMDGPU/KFD config hook fixtures
+        run: bash tests/test-amdgpu-kernel-config.sh
+
+      - name: Check legacy image hook Bash syntax
+        run: bash -n userpatches/customize-image.sh
+
       - name: Test Armbian board metadata validator
         run: bash tests/test-armbian-board-config.sh
+
+      - name: Verify immutable mi50-arm platform core pin
+        run: bash tests/test-platform-core.sh
+      
+      - name: Test VexRock downstream image customizer
+        run: bash tests/test-vexrock-customize-image.sh
+
+      - name: Test read-only Vulkan capability evidence collector
+        run: bash tests/test-vexrock-vulkan-capability-audit.sh
+
+      - name: Test per-user FEX guest RootFS provisioning
+        run: bash tests/test-vexrock-fex-rootfs.sh
+
+      - name: Test FEX x86-64 guest smoke wrapper
+        run: bash tests/test-vexrock-fex-smoke.sh
+
+      - name: Test FEX guest package-management chroot wrapper
+        run: bash tests/test-vexrock-fex-guest-chroot.sh
+
+      - name: Test pinned x86-64 Wine guest installer
+        run: bash tests/test-vexrock-install-guest-wine.sh
+
+      - name: Test FEX guest Wine execution smoke
+        run: bash tests/test-vexrock-wine-smoke.sh
+
+      - name: Test Wine Windows-PE smoke wrapper
+        run: bash tests/test-vexrock-windows-pe-smoke.sh
+
+      - name: Test OpenEra CLI Wine-prefix smoke wrapper
+        run: bash tests/test-vexrock-openera-cli-smoke.sh
+
+      - name: Test Windows PE import lister
+        run: bash tests/test-vexrock-pe-imports.sh
+
+      - name: Test VexRock image build wrapper
+        run: bash tests/test-build-vexrock-image.sh
+
+      - name: ShellCheck VexRock runtime setup and CLI smoke scripts
+        run: shellcheck --severity=warning scripts/vexrock-customize-image.sh scripts/vexrock-vulkan-capability-audit.sh scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-smoke.sh scripts/vexrock-fex-guest-chroot.sh scripts/vexrock-install-guest-wine.sh scripts/vexrock-wine-smoke.sh scripts/vexrock-windows-pe-smoke.sh scripts/vexrock-openera-cli-smoke.sh tests/test-vexrock-customize-image.sh tests/test-vexrock-fex-rootfs.sh tests/test-vexrock-fex-smoke.sh tests/test-vexrock-fex-guest-chroot.sh tests/test-vexrock-openera-cli-smoke.sh
 
       - name: Check whitespace errors
         run: git diff --check
@@ -96,3 +146,684 @@ jobs:
 
       - name: Record tested upstream revision
         run: echo "Validated Armbian build framework revision ${{ steps.upstream.outputs.framework_sha }}"
+
+  # This exploratory path is limited to VexRock PRs. It builds an immutable
+  # HelaFaye/OpenEra candidate revision on Windows, then attempts only CLI startup
+  # under the real FEX + Wine stack on a native ARM64 hosted runner. No game
+  # package, title folder, key, or proprietary payload is supplied.
+  openera-windows-build:
+    name: Build and test OpenEra fork candidate (Windows x64)
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/vexrock-') || github.head_ref == 'integration/all-open-prs-20261219')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra fork candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: e8bfac353779d4bb6e95e1916d9599f379332912
+          path: OpenEra
+
+      - name: Build and test with MSVC
+        shell: pwsh
+        working-directory: OpenEra
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'build/src/App/openera.exe')) {
+              Write-Error 'OpenEra executable was not produced by the build.'
+              exit 1
+          }
+          if (-not (Test-Path 'build/src/App/OpenEraTlsSlot.dll')) {
+              Write-Error 'OpenEra TLS helper was not produced by the build.'
+              exit 1
+          }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload OpenEra CLI and runtime dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: openera-windows-x64
+          path: OpenEra/build/src/App/
+          if-no-files-found: error
+          retention-days: 2
+
+  openera-arm64-fex-smoke:
+    name: Launch OpenEra CLI under FEX + Wine (ARM64)
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feature/vexrock-') || github.head_ref == 'integration/all-open-prs-20261219')
+    needs: openera-windows-build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out VexRock test harness
+        uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - name: Download pinned OpenEra fork Windows x64 build
+        uses: actions/download-artifact@v4
+        with:
+          name: openera-windows-x64
+          path: openera-dist
+
+      - name: Make VexRock guest helpers executable in this runner
+        run: |
+          chmod 0755 scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-guest-chroot.sh
+
+      - name: Install FEX host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes squashfs-tools patchelf binutils util-linux curl python3
+
+      - name: Fetch the tested HelaFaye/FEX ARMv8.0 artifact
+        env:
+          # Needed only to download the public artifact zip.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fex-artifact"
+          bash scripts/fetch-vexrock-fex-artifact.sh --output-dir "$RUNNER_TEMP/fex-artifact" \
+            > "$RUNNER_TEMP/fex-artifact-path"
+
+      - name: Install the exact fork-built ARM64 host runtime
+        run: |
+          FEX_ARCHIVE="$(cat "$RUNNER_TEMP/fex-artifact-path")"
+          test -s "$FEX_ARCHIVE"
+          sudo env VEXROCK_ROOTFS=/ VEXROCK_DPKG=/usr/bin/dpkg \
+            VEXROCK_READELF=/usr/bin/readelf VEXROCK_LDCONFIG=/sbin/ldconfig \
+            bash scripts/vexrock-customize-image.sh --install-fex-runtime "$FEX_ARCHIVE" /
+          command -v FEX
+          command -v FEXBash
+          command -v FEXServer
+          command -v FEXRootFSFetcher
+
+      - name: Provision real Ubuntu 24.04 x86-64 FEX guest
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-setup-fex-rootfs.sh
+
+      - name: Execute real x86-64 Linux guest smoke
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-fex-smoke.sh
+
+      - name: Install pinned x86-64 Wine inside the guest
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+          VEXROCK_FEX_CHROOT: ${{ github.workspace }}/scripts/vexrock-fex-guest-chroot.sh
+        run: bash scripts/vexrock-install-guest-wine.sh
+
+      - name: Execute real Wine and Windows PE smokes
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: |
+          bash scripts/vexrock-wine-smoke.sh
+          bash scripts/vexrock-windows-pe-smoke.sh
+
+      - name: Stage OpenEra binary in the test guest
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: |
+          guest_root="$(bash scripts/vexrock-setup-fex-rootfs.sh --path)"
+          test -x "$guest_root/usr/lib/wine/wine64" || {
+            echo 'Pinned Wine loader is missing from the guest.' >&2
+            exit 1
+          }
+          for wrapper in wine-stable wineboot-stable wineserver-stable; do
+            test -x "$guest_root/usr/bin/$wrapper" || {
+              echo "Packaged Wine wrapper is missing from the guest: $wrapper" >&2
+              exit 1
+            }
+          done
+          test -f openera-dist/openera.exe
+          find openera-dist -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0 \
+            | xargs -0 python3 scripts/vexrock-pe-imports.py --forbid-debug-crt
+          install -d "$guest_root/opt/vexrock-openera"
+          cp -a openera-dist/. "$guest_root/opt/vexrock-openera/"
+
+      - name: Launch OpenEra CLI under initialized Wine + FEX
+        env:
+          VEXROCK_FEX_SETUP: ${{ github.workspace }}/scripts/vexrock-setup-fex-rootfs.sh
+        run: bash scripts/vexrock-openera-cli-smoke.sh
+
+
+  openera-local-save-windows-build:
+    name: Build and test OpenEra local save-store candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra local save-store candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 1e96f5e11ca67b4e6504fe74de383ebcdde85016
+          path: OpenEra-LocalSave
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-LocalSave
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+
+
+  openera-local-profile-windows-build:
+    name: Build and test OpenEra local profile catalog (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra local profile candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 9c88d52a11056ac27f95bb262d3d5a87432d23ef
+          path: OpenEra-LocalProfile
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-LocalProfile
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-wrap-windows-build:
+    name: Build and test OpenEra DS_WRAP_RTN_B32 candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra DS_WRAP_RTN_B32 candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: f034b6851ad18df681b10fc58393eccd0b0aa6e7
+          path: OpenEra-DsWrap
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsWrap
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+
+
+  openera-ds-add-windows-build:
+    name: Build and test OpenEra DS_ADD_RTN_F32 candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra DS_ADD_RTN_F32 candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 3c79efa1eb90d5de610c1330fb2cee6aab5faff2
+          path: OpenEra-DsAdd
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsAdd
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+
+  openera-ds-permute-windows-build:
+    name: Build and test OpenEra DS_PERMUTE_B32 candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra DS_PERMUTE_B32 candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 4b3c63b5177b630f09d7da184e482c32483d884e
+          path: OpenEra-DsPermute
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsPermute
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+
+  openera-lds-subword-windows-build:
+    name: Build and test OpenEra LDS subword candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra LDS subword candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 0d10d71d7213c5ff818359a3c0c10ed40dbab0dd
+          path: OpenEra-LdsSubword
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-LdsSubword
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+
+  openera-ds-u32-atomics-windows-build:
+    name: Build and test OpenEra unsigned LDS atomics (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra unsigned LDS atomic candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 1fc70eac285a60e64463a3753f9f61d2b55ddfb4
+          path: OpenEra-DsU32Atomics
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsU32Atomics
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-mskor-windows-build:
+    name: Build and test OpenEra DS_MSKOR LDS atomic candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra DS_MSKOR candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 984d6a088b33499ef56aeb0cf7468bfc7a72a15d
+          path: OpenEra-DsMskor
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsMskor
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-cmpst-windows-build:
+    name: Build and test OpenEra DS_CMPST LDS candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra DS_CMPST candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 357b98c1a9f74e4f52ce4a4bfeb6e858c222eb54
+          path: OpenEra-DsCmpst
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsCmpst
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-subword-stores-windows-build:
+    name: Build and test OpenEra LDS subword-store candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra LDS subword-store candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 674b540d77b9df7b6cf1eb80e294993a03341372
+          path: OpenEra-LdsSubwordStores
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-LdsSubwordStores
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-subword-reads-windows-build:
+    name: Build and test OpenEra LDS subword-read candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra LDS subword-read candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 2e99dbd9c5bad4f85e71fc7432099198624c1b88
+          path: OpenEra-LdsSubwordReads
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-LdsSubwordReads
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-sub-u32-windows-build:
+    name: Build and test OpenEra LDS unsigned subtraction candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra LDS unsigned subtraction candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 0a74ba811cefc1b5f57ad17e8102dead064fd269
+          path: OpenEra-DsSubU32
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsSubU32
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-ds-rsub-inc-dec-windows-build:
+    name: Build and test OpenEra LDS RSUB INC DEC candidates (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra LDS RSUB INC DEC candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 238f50e9ebc929c7ce2140fad523becd78a451a9
+          path: OpenEra-DsRsubIncDec
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-DsRsubIncDec
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-xasync-lifetime-windows-build:
+    name: Build and test OpenEra XAsync lifetime candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra XAsync lifetime candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 9e3d942503b1bd7e3aa988d37832e999cfcb7c2f
+          path: OpenEra-XAsyncLifetime
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-XAsyncLifetime
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-focused-regressions-windows-build:
+    name: Build and test OpenEra focused regression candidates (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: wave32-logical-subwaves
+            ref: 5d7db1fb3d2eb7225b8a074df360c4c0d13db061
+            path: OpenEra-Wave32Regression
+          - candidate: null-analytics-output
+            ref: af57dfa539e45c9d8cfa83184c8daac055d15ba2
+            path: OpenEra-AnalyticsRegression
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra regression candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: ${{ matrix.ref }}
+          path: ${{ matrix.path }}
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: ${{ matrix.path }}
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-vop3-cmpx-windows-build:
+    name: Build and test OpenEra VOP3 cmpx candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra VOP3 cmpx candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 1dc4e17e437cb198f5c0e46d154798e3ed55cb28
+          path: OpenEra-Vop3Cmpx
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-Vop3Cmpx
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-shader-cache-windows-build:
+    name: Build and test OpenEra shader-cache candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra shader-cache candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: 26ae91487d9474993f3e0c3984a6a2d8fc115e69
+          path: OpenEra-ShaderCache
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-ShaderCache
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  openera-xmem-windows-build:
+    name: Build and test OpenEra XMem candidate (Windows x64)
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/vexrock-')
+    runs-on: windows-latest
+    steps:
+      - name: Check out pinned OpenEra XMem candidate
+        uses: actions/checkout@v7
+        with:
+          repository: HelaFaye/OpenEra
+          ref: fe9959b410527f25875086cf5087044db396edfc
+          path: OpenEra-XMem
+
+      - name: Configure, build and test with MSVC + C++ Core Check
+        shell: pwsh
+        working-directory: OpenEra-XMem
+        run: |
+          . .github/scripts/Enter-VsDevShell.ps1
+          $output = cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1
+          $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($output -match 'C\+\+ Core Check: enabled')) {
+              Write-Error 'C++ Core Check is not enabled.'
+              exit 1
+          }
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build --output-on-failure --no-tests=error -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

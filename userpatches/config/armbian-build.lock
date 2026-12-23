@@ -1,0 +1,11 @@
+# Immutable source revisions for the Orange Pi 5 Plus build baseline.
+# Updated only with a reviewed framework/kernel/U-Boot compatibility change.
+ARMBIAN_REPOSITORY_URL="https://github.com/armbian/build.git"
+ARMBIAN_FRAMEWORK_COMMIT="906a5aed259d29c20329a098445dbfe31d094e78"
+ARMBIAN_BOARD_CONFIG_SHA256="207f793cadd8fc9812ca005d4e39f8ebf9befb1f25402f2da322215ccda9329e"
+
+ARMBIAN_KERNEL_REPOSITORY_URL="https://github.com/armbian/linux-rockchip.git"
+ARMBIAN_KERNEL_COMMIT="ca8deded5f725d8079cbb1520d50a8765c49f7ab"
+
+ARMBIAN_UBOOT_REPOSITORY_URL="https://github.com/radxa/u-boot.git"
+ARMBIAN_UBOOT_COMMIT="39cd993e5d6296635438e84f4576b3a9bf76f86e"

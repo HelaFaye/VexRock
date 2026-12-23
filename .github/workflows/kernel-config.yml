@@ -1,0 +1,80 @@
+name: Legacy experimental AMDGPU kernel source check (manual-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel-build:
+    name: Legacy standalone RK35xx kernel compile (not the production image path)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Read immutable source pins
+        id: pins
+        run: |
+          source userpatches/config/armbian-build.lock
+          [[ "$ARMBIAN_FRAMEWORK_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ARMBIAN_KERNEL_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          echo "framework=$ARMBIAN_FRAMEWORK_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "kernel=$ARMBIAN_KERNEL_COMMIT" >> "$GITHUB_OUTPUT"
+
+      - name: Check out pinned Armbian framework
+        uses: actions/checkout@v7
+        with:
+          repository: armbian/build
+          ref: ${{ steps.pins.outputs.framework }}
+          path: armbian-build
+          persist-credentials: false
+
+      - name: Check out pinned RK35xx kernel
+        uses: actions/checkout@v7
+        with:
+          repository: armbian/linux-rockchip
+          ref: ${{ steps.pins.outputs.kernel }}
+          path: linux-rockchip
+          persist-credentials: false
+
+      - name: Apply pinned AMDGPU scheduler API compatibility patch
+        working-directory: linux-rockchip
+        run: |
+          set -euo pipefail
+          patch="$GITHUB_WORKSPACE/userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-id-to-scheduler.patch"
+          git apply --check "$patch"
+          git apply "$patch"
+          git diff --check
+          git diff --stat
+
+      - name: Install ARM64 kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            bc bison build-essential dwarves flex \
+            gcc-aarch64-linux-gnu libelf-dev libssl-dev
+
+      - name: Resolve and validate the pinned vendor configuration
+        working-directory: linux-rockchip
+        run: |
+          set -euo pipefail
+          cp ../armbian-build/config/kernel/linux-rk35xx-vendor.config .config
+          ./scripts/config --file .config \
+            --module DRM_AMDGPU \
+            --enable HSA_AMD \
+            --enable PCI_MSI \
+            --enable PCIEAER
+          make ARCH=arm64 olddefconfig
+          bash "$GITHUB_WORKSPACE/scripts/validate-amdgpu-kernel-config.sh" .config
+
+      - name: Cross-build kernel image and modules
+        working-directory: linux-rockchip
+        run: |
+          set -euo pipefail
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 Image modules
+          test -s arch/arm64/boot/Image
+          test -s drivers/gpu/drm/amd/amdgpu/amdgpu.ko
+          file arch/arm64/boot/Image drivers/gpu/drm/amd/amdgpu/amdgpu.ko

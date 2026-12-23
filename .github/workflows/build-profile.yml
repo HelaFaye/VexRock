@@ -1,0 +1,35 @@
+name: Pinned Armbian build profile
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    name: Validate pinned build profile
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Check Bash syntax
+        run: |
+          bash -n scripts/build-image.sh
+          bash -n tests/test-build-image.sh
+          bash -n scripts/validate-amdgpu-kernel-config.sh
+          bash -n tests/test-amdgpu-kernel-config.sh
+          bash -n userpatches/config-orange-pi-gaming.conf
+          bash -n userpatches/config/armbian-build.lock
+          bash -n userpatches/config/sources/families/rk35xx.conf
+
+      - name: Test pinned profile and source overrides
+        run: bash tests/test-build-image.sh
+
+      - name: Test AMDGPU/KFD kernel config hook and validator
+        run: bash tests/test-amdgpu-kernel-config.sh

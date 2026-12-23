@@ -1,7 +1,7 @@
 # VexRock licensing policy and implementation status
 
 **Project name:** VexRock  
-**Repository:** `HelaFaye/OrangePi5P-Gaming-Armbian` (repository slug retained)  
+**Repository:** `HelaFaye/VexRock`  
 **Review date:** 2026-12-17  
 **Reviewed baseline:** `main@0ddfa3ca3558ac006c2c2a9469d511d3b3ec1e6b`  
 **Status:** recommendation/inventory only; no root project license is in force.
@@ -12,17 +12,40 @@ Use **Apache-2.0** for clearly identified VexRock-authored build tooling, read-o
 
 VexRock is the Orange Pi 5 Plus Armbian distribution. It consumes the shared `mi50-arm` platform core, but owns its board-specific Armbian build hooks, U-Boot/DDR/BL31 selection, image composition and distribution policy. Do not put VexRock-specific distro packaging into `mi50-arm` or treat the two projects as one license scope.
 
+## Separate license conditions — source, boot firmware, image payloads
+
+**Current legal state:** no operative VexRock root license exists in the reviewed baseline. Apache-2.0 is a proposal only for rights-cleared, original VexRock tooling, diagnostics, tests, documentation, and board-specific image glue. It does not license the Armbian framework, Linux/U-Boot code, Rockchip binaries, firmware, or installed packages.
+
+VexRock is a separate distro project. It consumes the shared `mi50-arm` platform core, but that does not merge the projects' ownership or license scopes. Keep distro policy and board-specific integration in VexRock; follow the `mi50-arm` terms for the independently maintained core.
+
+| Material | Separate license / condition | What VexRock must do |
+|---|---|---|
+| Original VexRock scripts, tests, docs, and board-specific glue | **Proposed Apache-2.0**, only after rights clearance | Keep the grant limited to VexRock-owned material. The current contributor-history review is evidence, not a full rights assignment. |
+| Armbian build framework | **GPL-2.0** at the pinned framework revision | Preserve its license and notices; local modifications to framework code remain under the applicable GPL terms. Do not relabel framework files Apache-2.0. |
+| Linux kernel and VexRock AMDGPU scheduler patch | **GPL-2.0-only** for the reviewed kernel-derived patch/source scope | Keep kernel patches and any derived kernel code outside the Apache candidate scope. Retain upstream source attribution, patch provenance, and applicable kernel exceptions on the exact files that carry them. |
+| U-Boot | **GPL-2.0 default with per-file exceptions / alternative notices** | Inspect the exact source files included in a build; do not assume every U-Boot file has identical terms. Preserve file-level notices and exceptions. |
+| Rockchip DDR/boot binary assets from `rkbin` | **Rockchip Binary Software License Agreement**, not an open-source license | The reviewed agreement restricts the binary to use with a Rockchip IC platform, prohibits standalone distribution and modification/reverse engineering, and requires the agreement to accompany permitted redistribution. Verify the exact blob and agreement version before use or redistribution. |
+| Rockchip `rkbin` extractor source | **Separate custom source license**, not the binary agreement and not an SPDX expression established by this review | Retain the exact license text and notices. Its source grant and restrictions must be applied independently; do not assume the extractor inherits the binary agreement or vice versa. |
+| AMD firmware, boot firmware, VBIOS, and other downloaded blobs | **Per-file vendor/package terms** | Record exact source package, version, hash, license, and redistribution permission. Do not imply that Apache-2.0 covers them. |
+| Debian/Ubuntu packages and other image contents | **Per-package upstream licenses** | Generate notices and an SBOM from the actual built root filesystem. An Armbian/VexRock image is a mixed distribution, not one Apache-licensed work. |
+| Shared `mi50-arm` core | **Independent project scope** | Use the core's own license and notices once established; VexRock's root policy cannot relicense it. |
+| FEX host runtime from `HelaFaye/FEX@153aac214c230695dc9e78ef994292068ca20a32` | Main FEX source is **MIT**; every pinned FEX submodule retains its own license terms | The ARMv8.0-baseline build records full recursive submodule revisions and bundles tracked `LICENSE`, `COPYING`, `NOTICE`, and `COPYRIGHT` texts under `/usr/share/doc/vexrock-fex/licenses/`, with per-file SHA-256 entries in the embedded build manifest. Verify the completed artifact and its full license inventory before redistribution; do not treat the artifact as Apache-2.0 VexRock code. |
+
+### Distribution rule
+
+Do not place Rockchip DDR binaries, AMD firmware, Linux/U-Boot code, or package payloads under the proposed VexRock Apache grant. For every image release, identify the exact payloads, preserve their individual license texts and required source/notices, and confirm that any restricted binary is being used and redistributed only within its agreement. A successful image build or CI run does not establish redistribution permission.
+
+
 ## Path-level scope map
 
 | Path / file class | Proposed classification | Qualification |
 |---|---|---|
-| `scripts/collect-hardware-report.sh`, `scripts/validate-armbian-board-config.sh` | Apache-2.0 candidate | Original VexRock diagnostic/validation scripts covered by the maintainer authorship declaration, subject to third-party material exclusions. |
+| `scripts/collect-hardware-report.sh`, `scripts/validate-armbian-board-config.sh` | Apache-2.0 candidate | Original VexRock diagnostic/validation scripts; verify authorship history. |
 | `tests/**` | Apache-2.0 candidate where original | Review fixtures and any copied source snippets independently. |
 | `docs/**`, `README.md`, `AGENTS.md` | Apache-2.0 candidate for original prose | Identify quoted/copied excerpts and retain their source licenses. |
 | Open PR #10 `userpatches/kernel/**/0001-drm-amdgpu-pass-client-id-to-scheduler.patch` | GPL-2.0-only kernel-derived patch | Not part of reviewed `main`; if merged, preserve Linux licensing and provenance. |
 | Open PR #9 customization hook and overlay | Apache-2.0 candidate for original VexRock glue | It uses documented Armbian hooks; Armbian framework code itself remains GPL-2.0. |
 | Open PR #8 CI extractor and binary input | Two different Rockchip licenses | Keep extractor and binary external; do not bundle them based on project license. |
-| FEX emulator package in future VexRock releases | `HelaFaye/FEX`, at an immutable validated fork commit | FEX root license is MIT; preserve the upstream copyright and permission notice. Audit FEX's bundled dependencies and package payloads separately. Do not source a VexRock FEX package from upstream `FEX-Emu/FEX` or a rolling distro package. |
 | Downloaded firmware, boot blobs, OS packages and user-supplied payloads | Per-file/package license | Never implied to be Apache-2.0 by the VexRock root license. |
 
 This is not yet a REUSE-compliant inventory. No `.reuse/dep5` or bulk SPDX identifiers are added while contribution/rights clearance and candidate PR review remain open.

@@ -1,8 +1,8 @@
 # VexRock third-party source and license inventory
 
-**Review date:** 2026-12-17  
-**Reviewed default branch:** `main@0ddfa3ca3558ac006c2c2a9469d511d3b3ec1e6b`  
-**Project name:** VexRock (repository slug remains `OrangePi5P-Gaming-Armbian`)  
+**Review date:** 2026-12-21  
+**Reviewed default branch:** historical `main@0ddfa3ca3558ac006c2c2a9469d511d3b3ec1e6b`; the current candidate is the VexRock integration PR branch  
+**Project name:** VexRock (canonical repository slug `VexRock`; old slug appears only in pre-rename records)  
 **Purpose:** source/provenance ledger; not a complete image SBOM or distribution notice bundle.
 
 ## Armbian build baseline (open PR #10)
@@ -22,15 +22,14 @@ The new patch `userpatches/kernel/rk35xx-vendor-6.1/0001-drm-amdgpu-pass-client-
 
 VexRock consumes [HelaFaye/mi50-arm](https://github.com/HelaFaye/mi50-arm) as the shared RK3588/MI50 core. VexRock owns the distro-specific Orange Pi 5 Plus image, boot-chain choices and overlays. Do not duplicate or relicense the shared core. Refer to the MI50 repository's `CREDITS.md` and `docs/PATCH-PROVENANCE.md` for its detailed Linux, Armbian, ROCm and community-source ledger.
 
-## FEX emulator dependency (future VexRock releases)
+## FEX ARM64 host runtime (candidate integration PR #19)
 
-| Component | Source | Pin status | License treatment |
+| Component | Repository / immutable revision | License treatment | Distribution handling |
 |---|---|---|---|
-| FEX x86-on-ARM64 emulator | [HelaFaye/FEX](https://github.com/HelaFaye/FEX) | **Not yet pinned for VexRock.** Select an immutable fork commit only after its AArch64 build/tests and VexRock guest smoke tests pass. | Repository root `LICENSE` at fork baseline `6fa382e582db374b49bcc3b348fbb125d098c602` is MIT (Git blob `cdb4f90b34cd30c0e0fd88108481c1fe61f66e57`). Preserve the copyright and permission notice. Audit bundled dependencies, firmware, and package payloads separately. |
+| FEX host runtime | [HelaFaye/FEX](https://github.com/HelaFaye/FEX) commit `153aac214c230695dc9e78ef994292068ca20a32` | Main FEX repository `LICENSE` is MIT. The runtime also consumes pinned submodules with their own license terms; do not flatten them into a single MIT/Apache claim. | Build only in the FEX fork's `ccpp.yml` `vexrock_armv8_0_artifact` job (GitHub-hosted `ubuntu-24.04-arm`, compiled with `-march=armv8-a+crc`). VexRock fetches the artifact by exact source SHA, checks its SHA-256 and build manifest, and installs its ARM64 `/usr` tree. No upstream FEX PPA or upstream package fallback is allowed. |
+| FEX build submodules and notices | Recursive submodule revisions recorded by the FEX artifact manifest | Each dependency keeps its own license and copyright notices. | The build artifact copies tracked `LICENSE`, `COPYING`, `NOTICE`, and `COPYRIGHT` files from the main checkout and initialized submodules into `/usr/share/doc/vexrock-fex/licenses/`; each file path and SHA-256 is included in `fex-build-manifest.json`. |
 
-**Source policy:** future VexRock FEX packages must be built from `HelaFaye/FEX`, not sourced from upstream `FEX-Emu/FEX`, a rolling PPA, or an unpinned distribution package. Fork-local AI-assisted changes remain in the maintained fork and are not submitted upstream. Until a fork revision is validated, do not describe it as a VexRock release dependency or use an experimental PR head as a production pin.
-
-The FEX telemetry changes are experimental and default-off. Do not enable them in a VexRock release until FEX's AArch64 build/tests, guest-level semantic/fault checks, and workload-specific performance measurements have been recorded. FEX JIT telemetry, QEMU TCG instrumentation, and native Windows ETW/PEBS/IBS are distinct backends and must retain separate coverage and precision labels.
+The exact locked FEX artifact was built and published by [FEX `main` push workflow #51031658709](https://github.com/HelaFaye/FEX/actions/runs/51031658709) at `153aac214c230695dc9e78ef994292068ca20a32`. Artifact ID `17537000955` has an archive SHA-256 `1024844a1ff1b5ab9ab238ab0e0a15c1cecdd7bf3dd2b00ff2295ecd6662b44d` (verified by VexRock job [#51214934874](https://github.com/HelaFaye/VexRock/actions/runs/51214934874)); for the previous pin `6ef390c` (same code), VexRock's exact-head hosted ARM64 job [#51003096887](https://github.com/HelaFaye/VexRock/actions/runs/51003096887) fetched and verified the artifact, then passed x86-64 guest, Wine 9.0, Windows PE `cmd.exe`, and OpenEra CLI `--help` smoke tests. The FEX build manifest records tests requiring a self-hosted RootFS that were not run. The generic hash-verified downstream payload staging API remains in draft [mi50-arm PR #24](https://github.com/HelaFaye/mi50-arm/pull/24); the current VexRock shared-core pin does not contain it, and the image wrapper intentionally blocks rather than falling back to another package source.
 
 ## Rockchip DDR inputs (open PR #8)
 

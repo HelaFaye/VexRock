@@ -1,0 +1,93 @@
+name: RK3588 DDR binary audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/rk3588-ddr-audit.yml"
+      - "scripts/audit-rk3588-ddrbin.sh"
+      - "docs/ROWHAMMER-EXPERIMENT.md"
+      - "docs/PLAN.md"
+      - "docs/PROGRESS.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rk3588-ddr-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extract-baseline:
+    name: Extract pinned RK3588 DDR baseline (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Install extraction and lint prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes git python3 shellcheck
+
+      - name: Check script syntax and lint
+        run: |
+          bash -n scripts/audit-rk3588-ddrbin.sh
+          shellcheck --severity=warning scripts/audit-rk3588-ddrbin.sh
+
+      - name: Extract and verify pinned DDR baseline
+        run: bash scripts/audit-rk3588-ddrbin.sh "$RUNNER_TEMP/rk3588-ddr-audit"
+
+      - name: Upload x86_64 extraction evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rk3588-ddr-baseline-x86_64-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rk3588-ddr-audit/summary.txt
+            ${{ runner.temp }}/rk3588-ddr-audit/toolchain.txt
+            ${{ runner.temp }}/rk3588-ddr-audit/sha256sums.txt
+            ${{ runner.temp }}/rk3588-ddr-audit/rk3588-ddr-parameters.txt
+            ${{ runner.temp }}/rk3588-ddr-audit/extractor.log
+          if-no-files-found: error
+          retention-days: 30
+
+  extract-baseline-arm64-qemu:
+    name: Extract pinned baseline in ARM64 userspace (QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Register ARM64 user-mode emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Run extractor in an ARM64 Ubuntu container under QEMU
+        run: |
+          mkdir -p "$RUNNER_TEMP/rk3588-ddr-audit-arm64"
+          docker run --rm --platform linux/arm64 \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$RUNNER_TEMP/rk3588-ddr-audit-arm64:/out" \
+            -w /src ubuntu:24.04 \
+            bash -euc '
+              apt-get update
+              apt-get install --yes ca-certificates curl git python3
+              bash scripts/audit-rk3588-ddrbin.sh /out
+            '
+
+      - name: Upload ARM64 QEMU extraction evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: rk3588-ddr-baseline-arm64-qemu-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rk3588-ddr-audit-arm64/summary.txt
+            ${{ runner.temp }}/rk3588-ddr-audit-arm64/toolchain.txt
+            ${{ runner.temp }}/rk3588-ddr-audit-arm64/sha256sums.txt
+            ${{ runner.temp }}/rk3588-ddr-audit-arm64/rk3588-ddr-parameters.txt
+            ${{ runner.temp }}/rk3588-ddr-audit-arm64/extractor.log
+          if-no-files-found: error
+          retention-days: 30
