@@ -95,8 +95,11 @@ jobs:
       - name: Test VexRock image build wrapper
         run: bash tests/test-build-vexrock-image.sh
 
+      - name: Test FEX artifact fetcher lookup and zip-digest gate
+        run: bash tests/test-fetch-vexrock-fex-artifact.sh
+
       - name: ShellCheck VexRock runtime setup and CLI smoke scripts
-        run: shellcheck --severity=warning scripts/vexrock-customize-image.sh scripts/vexrock-vulkan-capability-audit.sh scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-smoke.sh scripts/vexrock-fex-guest-chroot.sh scripts/vexrock-install-guest-wine.sh scripts/vexrock-wine-smoke.sh scripts/vexrock-windows-pe-smoke.sh scripts/vexrock-openera-cli-smoke.sh tests/test-vexrock-customize-image.sh tests/test-vexrock-fex-rootfs.sh tests/test-vexrock-fex-smoke.sh tests/test-vexrock-fex-guest-chroot.sh tests/test-vexrock-openera-cli-smoke.sh
+        run: shellcheck --severity=warning scripts/vexrock-customize-image.sh scripts/vexrock-vulkan-capability-audit.sh scripts/vexrock-setup-fex-rootfs.sh scripts/vexrock-fex-smoke.sh scripts/vexrock-fex-guest-chroot.sh scripts/vexrock-install-guest-wine.sh scripts/vexrock-wine-smoke.sh scripts/vexrock-windows-pe-smoke.sh scripts/vexrock-openera-cli-smoke.sh scripts/fetch-vexrock-fex-artifact.sh tests/test-fetch-vexrock-fex-artifact.sh tests/test-vexrock-customize-image.sh tests/test-vexrock-fex-rootfs.sh tests/test-vexrock-fex-smoke.sh tests/test-vexrock-fex-guest-chroot.sh tests/test-vexrock-openera-cli-smoke.sh
 
       - name: Check whitespace errors
         run: git diff --check

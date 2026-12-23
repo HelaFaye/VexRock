@@ -952,3 +952,10 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - Review before merging PR #24: its downstream-layer, prepare and CI tests passed locally and shellcheck reported nothing. Its payload naming matches this repository: `build-vexrock-image.sh` passes `vexrock-fex-runtime.tar.gz`, and `vexrock-customize-image.sh` reads `mi50-downstream-payload-vexrock-fex-runtime.tar.gz`.
 - Not yet run: a full VexRock image build at this pin, and any physical Orange Pi boot.
 
+
+## 2026-12-23 — FEX artifact without a token or the GitHub CLI
+
+- The first local full-image attempt stopped in `scripts/fetch-vexrock-fex-artifact.sh`: GitHub serves Actions artifact zips only to authenticated requests, and the maintainer does not use the GitHub CLI.
+- The fetcher now accepts `--artifact-zip PATH` (or `VEXROCK_FEX_ARTIFACT_ZIP`) for a zip downloaded from the FEX run page in a signed-in browser. It still finds the successful run and artifact anonymously, requires the zip's SHA-256 to equal the digest GitHub publishes for that artifact (`sha256:e843a06b…` for artifact `17537000955`), and then applies the unchanged archive checksum, manifest and license checks. A token download now checks the same published digest.
+- `tests/test-fetch-vexrock-fex-artifact.sh` covers this with a fake `curl` and no network: missing token guidance, digest mismatch, missing published digest, symlinked zip, the environment-variable path reaching the member checks, and the token path's digest check. It runs in CI and the scripts are added to the ShellCheck step.
+- Not verified here: a download of the real artifact through a browser, and the full image build that follows. This session's network cannot reach GitHub's artifact storage host.
