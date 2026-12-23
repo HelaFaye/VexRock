@@ -959,3 +959,9 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - The fetcher now accepts `--artifact-zip PATH` (or `VEXROCK_FEX_ARTIFACT_ZIP`) for a zip downloaded from the FEX run page in a signed-in browser. It still finds the successful run and artifact anonymously, requires the zip's SHA-256 to equal the digest GitHub publishes for that artifact (`sha256:e843a06b…` for artifact `17537000955`), and then applies the unchanged archive checksum, manifest and license checks. A token download now checks the same published digest.
 - `tests/test-fetch-vexrock-fex-artifact.sh` covers this with a fake `curl` and no network: missing token guidance, digest mismatch, missing published digest, symlinked zip, the environment-variable path reaching the member checks, and the token path's digest check. It runs in CI and the scripts are added to the ShellCheck step.
 - Not verified here: a download of the real artifact through a browser, and the full image build that follows. This session's network cannot reach GitHub's artifact storage host.
+
+## 2026-12-23 — shared core pin moved to mi50-arm `main` at `48c9b33`
+
+- The first local Carbide build at `71efc86` built and audited its image, then failed in the mi50-arm notice bundle: it could not read the root-owned Armbian kernel worktree, and Armbian's patch commits mean that tree's HEAD never equals `kernel_source_ref`. VexRock at `71efc86` would have failed the same way.
+- mi50-arm PR #25 fixed it and merged at `48c9b33288070cfda133851d18bb1c9cd6cc845b`. `platform/mi50-arm` and `userpatches/config/platform-core.lock` move there from `71efc86` (an ancestor). The range changes only the notice-bundle kernel lookup, its test and CI; no kernel, kernel config, patch or image content changes.
+- Not yet run: a full VexRock image build at this pin, and any physical Orange Pi boot.
