@@ -32,8 +32,9 @@ while (($#)); do
       cat <<'USAGE'
 Usage: scripts/fetch-vexrock-fex-artifact.sh [--output-dir PATH]
 
-Find the successful pull_request Actions run for the exact SHA in
-userpatches/config/fex-source.lock, download its ARMv8.0 artifact, verify
+Find the successful Actions run for the exact SHA in
+userpatches/config/fex-source.lock (a pull_request run, or a push run on the
+fork's main branch), download its ARMv8.0 artifact, verify
 its archive checksum and embedded source/submodule manifest, and print the
 validated archive path. Run and artifact lookup work anonymously; GitHub
 requires an authenticated token (GH_TOKEN) to download any Actions
@@ -75,7 +76,7 @@ curl_api() {
 
 API="https://api.github.com/repos/$FEX_REPOSITORY"
 RUNS_JSON="$TMP/runs.json"
-curl_api "$API/actions/workflows/ccpp.yml/runs?head_sha=$FEX_SOURCE_COMMIT&event=pull_request&per_page=100" "$RUNS_JSON"
+curl_api "$API/actions/workflows/ccpp.yml/runs?head_sha=$FEX_SOURCE_COMMIT&per_page=100" "$RUNS_JSON"
 
 RUN_ID=$(python3 - "$RUNS_JSON" "$FEX_SOURCE_COMMIT" "$FEX_WORKFLOW_PATH" <<'PY'
 import json
@@ -87,14 +88,18 @@ with open(path, "r", encoding="utf-8") as handle:
 runs = [
     run for run in document.get("workflow_runs", [])
     if run.get("head_sha") == expected_sha
-    and run.get("event") == "pull_request"
+    # A pull_request run for the locked SHA, or a push run on the fork's main
+    # branch (only maintainers can push there). Runs from other events or
+    # other pushed branches are not accepted.
+    and (run.get("event") == "pull_request"
+         or (run.get("event") == "push" and run.get("head_branch") == "main"))
     and run.get("path") == expected_workflow
     and run.get("status") == "completed"
     and run.get("conclusion") == "success"
 ]
 runs.sort(key=lambda item: (item.get("run_number", 0), item.get("id", 0)), reverse=True)
 if not runs:
-    raise SystemExit("No completed successful FEX build workflow exists for the locked pull_request source SHA.")
+    raise SystemExit("No completed successful FEX build workflow (pull_request, or push on main) exists for the locked source SHA.")
 print(runs[0]["id"])
 PY
 ) || fail "no successful FEX build run found for $FEX_SOURCE_COMMIT; refusing a PPA or other-source fallback."
