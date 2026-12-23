@@ -940,3 +940,7 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - **Checked here:** the fetcher's run and artifact lookup against the live API selected run `51031658709` and artifact `17537000955`. The download is blocked by this session's network policy, so the archive SHA-256 is still unverified.
 - **Pending:** the archive SHA-256, manifest and license check, and the FEX + Wine + OpenEra smoke, all from VexRock CI's hosted ARM64 job.
 - **Local tests:** `test-vexrock-customize-image.sh` passes with the new pin, and `shellcheck --severity=warning` is clean. Seven tests fail identically with and without this change, because they need a non-root user and the pinned mi50-arm checkout; CI provides both.
+- **Result (2026-12-23):** exact-head VexRock job [#51214934874](https://github.com/HelaFaye/VexRock/actions/runs/51214934874) ("Launch OpenEra CLI under FEX + Wine (ARM64)") passed.
+  - It verified `HelaFaye/FEX@153aac2` (run 51031658709, artifact 17537000955), archive SHA-256 `1024844a1ff1b5ab9ab238ab0e0a15c1cecdd7bf3dd2b00ff2295ecd6662b44d`, plus the ARMv8.0-A+CRC manifest and bundled notices.
+  - Smokes: the x86-64 guest, Wine 9.0, Windows `cmd.exe` PE (`Microsoft Windows 10.0.19043`) and `OPENERA_CLI_HELP=passed`.
+  - All 13 non-skipped checks on `4445553` passed. This is hosted ARM64 emulation, not Orange Pi hardware.
