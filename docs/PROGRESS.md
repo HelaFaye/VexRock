@@ -984,3 +984,10 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - Checked in mi50-arm before merging, all outside a full build: the full Armbian 6.18 patch series applies to 6.18.70; the watchdog, Rockchip DRM, amdgpu and TTM objects cross-compile; and all its fast CI checks pass.
 - Not yet run: a full VexRock image build at this pin, or a physical Orange Pi boot.
 
+## 2026-12-24 — shared core pin moved to mi50-arm `main` at `860b28c`
+
+- `platform/mi50-arm` and `platform-core.lock` move from `667cc20` (an ancestor) to `860b28c9b6d26568b7688f8132d7f7f566206b2d`, mi50-arm `main` after PR #28 and PR #29.
+  - PR #28: patch mode now retires the exact empty CAN override and `rk3588-1302` HDMI fix an earlier build staged, before its empty-override check. The first local Carbide build at `667cc20` stopped on that override.
+  - PR #29: `prepare-mi50-resolute-image.sh` no longer has a machine-specific default `MI50_VOLUME`; its callers already set it.
+- No kernel, kernel config, patch or image-content change. Not yet run: a full VexRock image build at this pin.
+
