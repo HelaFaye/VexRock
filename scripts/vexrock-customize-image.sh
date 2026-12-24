@@ -21,7 +21,7 @@ log() {
 
 # Must equal FEX_SOURCE_COMMIT in userpatches/config/fex-source.lock; this hook
 # is shipped standalone, and tests/test-vexrock-customize-image.sh checks it.
-FEX_SOURCE_COMMIT="153aac214c230695dc9e78ef994292068ca20a32"
+FEX_SOURCE_COMMIT="b0cd8f7f6aea0e570b77545a6bad33e9aa93860b"
 FEX_RUNTIME_ARCHIVE_NAME="mi50-downstream-payload-vexrock-fex-runtime.tar.gz"
 READELF=${VEXROCK_READELF:-readelf}
 LDCONFIG=${VEXROCK_LDCONFIG:-ldconfig}
@@ -219,7 +219,7 @@ VEXROCK_HOST_ARCH=arm64
 VEXROCK_HOST_RELEASE=resolute
 VEXROCK_VULKAN_DIAGNOSTICS=installed
 VEXROCK_GAMEMODE=installed
-VEXROCK_FEX=installed-from-HelaFaye-FEX-153aac214c230695dc9e78ef994292068ca20a32
+VEXROCK_FEX=installed-from-HelaFaye-FEX-b0cd8f7f6aea0e570b77545a6bad33e9aa93860b
 VEXROCK_FEX_CPU_BASELINE=armv8.0-a+crc
 VEXROCK_FEX_WINE_MODULES=not-installed-not-required-for-x86-64-guest-wine
 VEXROCK_FEX_ROOTFS=per-user-setup-required-writable-ubuntu-24.04-x86-64
