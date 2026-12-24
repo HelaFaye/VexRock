@@ -971,5 +971,16 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - **Change:** `fex-source.lock` and the customize hook move from `HelaFaye/FEX@153aac2` to `b0cd8f7f6aea0e570b77545a6bad33e9aa93860b`, the fork's `main` after FEX PR #2 merged.
 - **What differs:** `git diff 153aac2 b0cd8f7` touches 40 files, none of them runtime source. The changes are GitHub workflows, `Scripts/CI_Hosted*`, `Scripts/CheckSelfHostedWorkflowGates.py`, `AGENTS.md` and regenerated `unittests/InstructionCountCI` expectations. The `vexrock_armv8_0_artifact` job in `ccpp.yml` is byte-identical between the two commits.
 - **Artifact:** `main`'s push run [#51391616080](https://github.com/HelaFaye/FEX/actions/runs/51391616080) (`ccpp.yml`) passed and produced `fex-arm64-armv8.0-b0cd8f7f6aea0e570b77545a6bad33e9aa93860b`, artifact ID `17689036198`, published zip digest `sha256:3a4267b3a0299288962ad50a697eb3cad241ea358b2a8996e50a59d9bd1da7cb`.
-- **Pending:** the archive SHA-256, manifest and license check, and the FEX + Wine + OpenEra smoke, from VexRock CI's hosted ARM64 job on this branch.
+- **Result (2026-12-24):** VexRock PR #26's exact-head job [#159368452748](https://github.com/HelaFaye/VexRock/actions/runs/51562348288/job/159368452748) ("Launch OpenEra CLI under FEX + Wine (ARM64)") passed.
+  - It verified `HelaFaye/FEX@b0cd8f7` (run 51391616080, artifact 17689036198), archive SHA-256 `de9ccccc937268ef4d3de45cd592da76f492423e7da16219b6e8d7f50e0c6eee`, the ARMv8.0-A+CRC manifest and the bundled notices.
+  - Smokes: `WINDOWS_PE_BANNER=Microsoft Windows 10.0.19043` and `OPENERA_CLI_HELP=passed`. This is hosted ARM64 emulation, not Orange Pi hardware.
+
+## 2026-12-24 — shared core pin moved to mi50-arm `main` at `667cc20`
+
+- mi50-arm PR #26 merged at `96206a80975e89d872b99080f0757d9e225ea331`. It moves the Armbian framework from `db15c9e` to `3342199` and the Orange Pi 5 Plus current kernel from Linux 6.18.68 to 6.18.70.
+- It also retires two workarounds that Armbian `3342199` made obsolete: the empty CAN patch override and the `rk3588-1302` HDMI build fix. Its preparation step removes the exact copies an earlier build staged in a builder worktree.
+- mi50-arm PR #27 then merged at `667cc20f3a75e3758e1f6edda0d14addd14319f5`. Without it, an existing ROCm prefix whose manifest records the previous Armbian ref `db15c9e` would be refused, forcing a full ROCm rebuild. The cross-build reads nothing from Armbian, so the prefix is reused when its input digest matches, and the image manifest records `rocm_prefix_armbian_ref`.
+- `platform/mi50-arm` and `userpatches/config/platform-core.lock` move from `48c9b33` (an ancestor) to `667cc20`. ROCm stays on 6.3.3.
+- Checked in mi50-arm before merging, all outside a full build: the full Armbian 6.18 patch series applies to 6.18.70; the watchdog, Rockchip DRM, amdgpu and TTM objects cross-compile; and all its fast CI checks pass.
+- Not yet run: a full VexRock image build at this pin, or a physical Orange Pi boot.
 

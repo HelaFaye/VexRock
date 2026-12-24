@@ -1,4 +1,4 @@
 # Immutable shared hardware/platform core source pin for VexRock.
 MI50_CORE_REPOSITORY_URL="https://github.com/HelaFaye/mi50-arm.git"
-MI50_CORE_COMMIT="48c9b33288070cfda133851d18bb1c9cd6cc845b"
+MI50_CORE_COMMIT="667cc20f3a75e3758e1f6edda0d14addd14319f5"
 MI50_CORE_GITLINK_PATH="platform/mi50-arm"
