@@ -965,3 +965,11 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - The first local Carbide build at `71efc86` built and audited its image, then failed in the mi50-arm notice bundle: it could not read the root-owned Armbian kernel worktree, and Armbian's patch commits mean that tree's HEAD never equals `kernel_source_ref`. VexRock at `71efc86` would have failed the same way.
 - mi50-arm PR #25 fixed it and merged at `48c9b33288070cfda133851d18bb1c9cd6cc845b`. `platform/mi50-arm` and `userpatches/config/platform-core.lock` move there from `71efc86` (an ancestor). The range changes only the notice-bundle kernel lookup, its test and CI; no kernel, kernel config, patch or image content changes.
 - Not yet run: a full VexRock image build at this pin, and any physical Orange Pi boot.
+
+## 2026-12-24 — FEX pin moved to fork `main` at `b0cd8f7`
+
+- **Change:** `fex-source.lock` and the customize hook move from `HelaFaye/FEX@153aac2` to `b0cd8f7f6aea0e570b77545a6bad33e9aa93860b`, the fork's `main` after FEX PR #2 merged.
+- **What differs:** `git diff 153aac2 b0cd8f7` touches 40 files, none of them runtime source. The changes are GitHub workflows, `Scripts/CI_Hosted*`, `Scripts/CheckSelfHostedWorkflowGates.py`, `AGENTS.md` and regenerated `unittests/InstructionCountCI` expectations. The `vexrock_armv8_0_artifact` job in `ccpp.yml` is byte-identical between the two commits.
+- **Artifact:** `main`'s push run [#51391616080](https://github.com/HelaFaye/FEX/actions/runs/51391616080) (`ccpp.yml`) passed and produced `fex-arm64-armv8.0-b0cd8f7f6aea0e570b77545a6bad33e9aa93860b`, artifact ID `17689036198`, published zip digest `sha256:3a4267b3a0299288962ad50a697eb3cad241ea358b2a8996e50a59d9bd1da7cb`.
+- **Pending:** the archive SHA-256, manifest and license check, and the FEX + Wine + OpenEra smoke, from VexRock CI's hosted ARM64 job on this branch.
+
