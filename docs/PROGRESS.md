@@ -966,11 +966,12 @@ Validation boundary: VexRock PR #19 remains draft. FEX PR #1 remains draft and h
 - mi50-arm PR #25 fixed it and merged at `48c9b33288070cfda133851d18bb1c9cd6cc845b`. `platform/mi50-arm` and `userpatches/config/platform-core.lock` move there from `71efc86` (an ancestor). The range changes only the notice-bundle kernel lookup, its test and CI; no kernel, kernel config, patch or image content changes.
 - Not yet run: a full VexRock image build at this pin, and any physical Orange Pi boot.
 
-## 2026-12-24 — shared core pin moved to mi50-arm `main` at `96206a8`
+## 2026-12-24 — shared core pin moved to mi50-arm `main` at `667cc20`
 
 - mi50-arm PR #26 merged at `96206a80975e89d872b99080f0757d9e225ea331`. It moves the Armbian framework from `db15c9e` to `3342199` and the Orange Pi 5 Plus current kernel from Linux 6.18.68 to 6.18.70.
 - It also retires two workarounds that Armbian `3342199` made obsolete: the empty CAN patch override and the `rk3588-1302` HDMI build fix. Its preparation step removes the exact copies an earlier build staged in a builder worktree.
-- `platform/mi50-arm` and `userpatches/config/platform-core.lock` move from `48c9b33` (an ancestor) to `96206a8`. ROCm stays on 6.3.3.
+- mi50-arm PR #27 then merged at `667cc20f3a75e3758e1f6edda0d14addd14319f5`. Without it, an existing ROCm prefix whose manifest records the previous Armbian ref `db15c9e` would be refused, forcing a full ROCm rebuild. The cross-build reads nothing from Armbian, so the prefix is reused when its input digest matches, and the image manifest records `rocm_prefix_armbian_ref`.
+- `platform/mi50-arm` and `userpatches/config/platform-core.lock` move from `48c9b33` (an ancestor) to `667cc20`. ROCm stays on 6.3.3.
 - Checked in mi50-arm before merging, all outside a full build: the full Armbian 6.18 patch series applies to 6.18.70; the watchdog, Rockchip DRM, amdgpu and TTM objects cross-compile; and all its fast CI checks pass.
 - Not yet run: a full VexRock image build at this pin, or a physical Orange Pi boot.
 
